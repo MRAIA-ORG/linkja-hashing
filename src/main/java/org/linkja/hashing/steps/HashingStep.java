@@ -68,6 +68,7 @@ public class HashingStep implements IStep {
   private static final String siteIdFieldId = "SID";
   private static final String dateOffsetFieldId = "DOF";
 
+
   public HashingStep(HashParameters parameters, HashMap<String, String> fieldIds) {
     this.parameters = parameters;
 
