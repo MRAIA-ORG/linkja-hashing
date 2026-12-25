@@ -53,6 +53,24 @@ class ExclusionStepTest {
   }
 
   @Test
+  void checkIsException_EachInstanceUsesOwnList() {
+    HashMap<String, String> firstList = new HashMap<String, String>() {{
+      put("ALICE", ExclusionStep.EXACT_MATCH);
+    }};
+    HashMap<String, String> secondList = new HashMap<String, String>() {{
+      put("BOB", ExclusionStep.EXACT_MATCH);
+    }};
+
+    ExclusionStep firstStep = new ExclusionStep(firstList);
+    ExclusionStep secondStep = new ExclusionStep(secondList);
+
+    assertTrue(firstStep.checkIsException("ALICE", "ONE"));
+    assertFalse(firstStep.checkIsException("BOB", "ONE"));
+    assertTrue(secondStep.checkIsException("BOB", "ONE"));
+    assertFalse(secondStep.checkIsException("ALICE", "ONE"));
+  }
+
+  @Test
   void addMatchRuleToCollection_NullEmpty() {
     assertThrows(NullPointerException.class, () -> ExclusionStep.addMatchRuleToCollection(null, null, 0, null));
 
