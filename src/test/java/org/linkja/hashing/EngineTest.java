@@ -1,9 +1,13 @@
 package org.linkja.hashing;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.linkja.core.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Locale;
 import java.lang.reflect.Field;
 import org.apache.commons.lang3.reflect.FieldUtils;
 
@@ -91,5 +95,32 @@ class EngineTest {
 	FieldUtils.writeField(engine.getClass().getDeclaredField("patientDataHeaderMap"), engine, map, true);
     //FieldSetter.setField(engine, engine.getClass().getDeclaredField("patientDataHeaderMap"), map);
     engine.verifyFields();  // Valid if no exception thrown
+  }
+
+  @Test
+  void run_TurkishDefaultLocale_RecognizesEnterpriseIdHeader(@TempDir Path dir) throws Exception {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    FieldUtils.writeStaticField(Engine.class, "canonicalHeaderNames", null, true);
+    try {
+      Path outputDir = Files.createDirectory(dir.resolve("out"));
+      String extract =
+        "ENTERPRISEID,first_name,last_name,date_of_birth\n" +
+        "P001,Alice,Example,1980-01-15\n";
+      new Engine(EngineRunTest.runParameters(dir, outputDir, extract), EngineRunTest.createHashParameters()) {
+        @Override
+        String createSecureHash(String hash, byte[] sessionKey, String rowId, String tokenId) {
+          return hash;
+        }
+
+        @Override
+        String revertSecureHash(String secureHash, byte[] sessionKey, String rowId, String tokenId) {
+          return secureHash;
+        }
+      }.run();
+    } finally {
+      Locale.setDefault(original);
+      FieldUtils.writeStaticField(Engine.class, "canonicalHeaderNames", null, true);
+    }
   }
 }
