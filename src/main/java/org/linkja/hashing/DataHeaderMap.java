@@ -62,7 +62,7 @@ public class DataHeaderMap {
     }
 
     for (DataHeaderMapEntry entry : this.entries.values()) {
-      String originalName = entry.getOriginalName().trim().toLowerCase();
+      String originalName = entry.getOriginalName().trim().toLowerCase(Locale.ROOT);
       if (canonicalHeaders.containsKey(originalName)) {
         entry.setCanonicalName(canonicalHeaders.get(originalName));
       }
@@ -132,7 +132,7 @@ public class DataHeaderMap {
     Map<DataHeaderMapEntry, String> keyOfColumn = new HashMap<DataHeaderMapEntry, String>();
     for (Map.Entry<String, String> column : columnMap.entrySet()) {
       String key = "column." + column.getKey();
-      String field = fieldNames.get(column.getKey().trim().toLowerCase());
+      String field = fieldNames.get(column.getKey().trim().toLowerCase(Locale.ROOT));
       if (field == null) {
         throw new LinkjaException(String.format("The run config key %s names no linkja field.", key));
       }

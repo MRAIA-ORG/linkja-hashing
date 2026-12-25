@@ -3,6 +3,8 @@ package org.linkja.hashing.steps;
 import org.linkja.hashing.DataRow;
 import org.linkja.hashing.Engine;
 
+import java.util.Locale;
+
 public class PermuteStep implements IStep {
   private static final String LastNameSplitPattern = "-| ";
 
@@ -110,7 +112,7 @@ public class PermuteStep implements IStep {
       return null;
     }
 
-    return data.toUpperCase().replaceAll(INVALID_CHARACTERS_PATTERN, "").trim();
+    return data.toUpperCase(Locale.ROOT).replaceAll(INVALID_CHARACTERS_PATTERN, "").trim();
   }
 
   /**

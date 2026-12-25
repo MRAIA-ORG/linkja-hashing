@@ -7,6 +7,7 @@ import org.linkja.hashing.Engine;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Map;
 
 public class NormalizationStep implements IStep {
@@ -115,7 +116,7 @@ public class NormalizationStep implements IStep {
     if (data == null) {
       return null;
     }
-    return data.toUpperCase().trim();
+    return data.toUpperCase(Locale.ROOT).trim();
   }
 
   /**

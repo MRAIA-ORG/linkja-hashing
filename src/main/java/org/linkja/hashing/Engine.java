@@ -100,7 +100,7 @@ public class Engine {
 		CSVFormat format = CSVFormat.DEFAULT.builder().setHeader().get();
         CSVParser parser = CSVParser.parse(csvStream, Charset.defaultCharset(), format);
         for (CSVRecord csvRecord : parser) {
-          this.canonicalHeaderNames.put(csvRecord.get(0).trim().toLowerCase(), csvRecord.get(1).trim().toLowerCase());
+          this.canonicalHeaderNames.put(csvRecord.get(0).trim().toLowerCase(Locale.ROOT), csvRecord.get(1).trim().toLowerCase(Locale.ROOT));
         }
       }
     }
@@ -140,7 +140,7 @@ public class Engine {
         for (CSVRecord csvRecord : parser) {
           // We match our canonical field names as case-insensitive, but note that we want to take the mapped field ID
           // exactly as it is entered (with the exception of leading/trailing whitespace).
-          this.fieldIds.put(csvRecord.get(0).trim().toLowerCase(), csvRecord.get(1).trim());
+          this.fieldIds.put(csvRecord.get(0).trim().toLowerCase(Locale.ROOT), csvRecord.get(1).trim());
         }
       }
     }
@@ -544,7 +544,7 @@ public class Engine {
       return "";
     }
 
-    return createSecureHash(hash, sessionKey, rowId, tokenId).toUpperCase();
+    return createSecureHash(hash, sessionKey, rowId, tokenId).toUpperCase(Locale.ROOT);
   }
 
   private byte[] getSecureHash(String hash, byte[] sessionKey, String rowId, String tokenId) {
@@ -552,7 +552,7 @@ public class Engine {
       return new byte[64];
     }
 
-    return createSecureHash(hash, sessionKey, rowId, tokenId).toUpperCase().getBytes();
+    return createSecureHash(hash, sessionKey, rowId, tokenId).toUpperCase(Locale.ROOT).getBytes();
   }
 
   /**
@@ -595,7 +595,7 @@ public class Engine {
         String rowIdString = Long.toString(this.outputRowIndex);
 
         String securePidHash = getSecureHashString(safeGetRowField(row, HashingStep.PIDHASH_FIELD), sessionKey, rowIdString, "1");
-        String auditablePidHash = revertSecureHash(securePidHash, sessionKey, rowIdString, "1").toUpperCase();
+        String auditablePidHash = revertSecureHash(securePidHash, sessionKey, rowIdString, "1").toUpperCase(Locale.ROOT);
         crosswalkPrinter.printRecord(row.get(Engine.PATIENT_ID_FIELD), auditablePidHash);
 
         hashStream.write(securePidHash.getBytes());

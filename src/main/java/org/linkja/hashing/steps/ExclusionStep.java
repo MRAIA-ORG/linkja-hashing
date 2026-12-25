@@ -5,6 +5,7 @@ import org.linkja.hashing.Engine;
 import org.linkja.core.LinkjaException;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class ExclusionStep implements IStep {
@@ -117,7 +118,7 @@ public class ExclusionStep implements IStep {
       throw new LinkjaException(String.format("The generic-names.csv file used by LinkjaHashing has an invalid entry on line %d.  The name and match rule cannot be blank.", recordNumber));
     }
 
-    matchRule = matchRule.trim().toLowerCase();
+    matchRule = matchRule.trim().toLowerCase(Locale.ROOT);
     if (!matchRule.equals(PARTIAL_MATCH) && !matchRule.equals(EXACT_MATCH)) {
       throw new LinkjaException(String.format("The generic-names.csv file used by LinkjaHashing has an invalid entry on line %d.  The match rule must be %s or %s.", recordNumber, PARTIAL_MATCH, EXACT_MATCH));
     }
