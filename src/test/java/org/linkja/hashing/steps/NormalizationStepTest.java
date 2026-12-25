@@ -8,6 +8,7 @@ import org.linkja.hashing.Engine;
 import org.linkja.hashing.EngineParameters;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -318,5 +319,17 @@ class NormalizationStepTest {
     NormalizationStep step = new NormalizationStep(prefixes, suffixes);
     row = step.run(row);
     assertFalse(row.hasCompletedStep(step.getStepName()));
+  }
+
+  @Test
+  void normalizeString_TurkishDefaultLocale() {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      NormalizationStep step = new NormalizationStep(prefixes, suffixes);
+      assertEquals("SMITH", step.normalizeString("smith"));
+    } finally {
+      Locale.setDefault(original);
+    }
   }
 }
