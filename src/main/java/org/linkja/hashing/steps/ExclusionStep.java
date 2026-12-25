@@ -11,7 +11,7 @@ public class ExclusionStep implements IStep {
   public static final String PARTIAL_MATCH = "partial";
   public static final String EXACT_MATCH = "exact";
 
-  private static HashMap<String,String> genericNames;
+  private final HashMap<String,String> genericNames;
 
   /**
    * Creates an instance of the exception processor step, and provides the list of generic names to be considered
@@ -19,9 +19,7 @@ public class ExclusionStep implements IStep {
    * @param genericNames
    */
   public ExclusionStep(HashMap<String,String> genericNames) {
-    if (this.genericNames == null) {
-      this.genericNames = genericNames;
-    }
+    this.genericNames = genericNames;
   }
 
   @Override
