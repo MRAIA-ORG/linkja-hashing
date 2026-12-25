@@ -101,8 +101,8 @@ class EngineTest {
   void run_TurkishDefaultLocale_RecognizesEnterpriseIdHeader(@TempDir Path dir) throws Exception {
     Locale original = Locale.getDefault();
     Locale.setDefault(Locale.forLanguageTag("tr-TR"));
-    FieldUtils.writeStaticField(Engine.class, "canonicalHeaderNames", null, true);
     try {
+      FieldUtils.writeStaticField(Engine.class, "canonicalHeaderNames", null, true);
       Path outputDir = Files.createDirectory(dir.resolve("out"));
       String extract =
         "ENTERPRISEID,first_name,last_name,date_of_birth\n" +
