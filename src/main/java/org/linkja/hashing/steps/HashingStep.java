@@ -9,6 +9,7 @@ import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.List;
 
@@ -164,7 +165,7 @@ public class HashingStep implements IStep {
   }
 
   private String getHashString(String hashInput) {
-    return Library.hash(hashInput).toUpperCase();
+    return Library.hash(hashInput).toUpperCase(Locale.ROOT);
   }
 
   /**

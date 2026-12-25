@@ -5,6 +5,7 @@ import org.linkja.hashing.DataRow;
 import org.linkja.hashing.Engine;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -225,5 +226,17 @@ class PermuteStepTest {
     row = step.run(row);
     assertEquals("JOELLEN", row.get(Engine.FIRST_NAME_FIELD));
     assertEquals("SMITH", row.get(Engine.LAST_NAME_FIELD));
+  }
+
+  @Test
+  void removeUnwantedCharacters_TurkishDefaultLocale() {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      PermuteStep step = new PermuteStep(true);
+      assertEquals("SMITH", step.removeUnwantedCharacters("smith"));
+    } finally {
+      Locale.setDefault(original);
+    }
   }
 }

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.lang.reflect.Field;
 import org.apache.commons.lang3.reflect.FieldUtils;
@@ -247,5 +248,37 @@ class DataHeaderMapTest {
     LinkjaException exc = assertThrows(LinkjaException.class, () -> merge(Map.of(), "ID", "first_name", "PATIENT_ID"));
     assertEquals("The field patient_id has more than one column: \"ID\" and \"PATIENT_ID\". "
       + "Keep one column for each field and run again.", exc.getMessage());
+  }
+
+  private static final Map<String, String> SSN_FIXED_LIST = Map.of("id", Engine.PATIENT_ID_FIELD,
+    "social_security_number", Engine.SOCIAL_SECURITY_NUMBER);
+
+  @Test
+  void mergeCanonicalHeaders_TurkishDefaultLocale() throws LinkjaException {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      // A Turkish lower case changes the capital I of the header to a dotless i.
+      DataHeaderMap map = new DataHeaderMap().createFromCSVHeader(List.of("ID", "SOCIAL_SECURITY_NUMBER"))
+        .mergeCanonicalHeaders(SSN_FIXED_LIST);
+      assertEquals(1, map.findIndexOfCanonicalName(Engine.SOCIAL_SECURITY_NUMBER));
+      assertEquals(0, map.findIndexOfCanonicalName(Engine.PATIENT_ID_FIELD));
+    } finally {
+      Locale.setDefault(original);
+    }
+  }
+
+  @Test
+  void columnMap_TurkishDefaultLocale() throws LinkjaException {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try {
+      // A Turkish lower case changes the capital I of the column key to a dotless i.
+      DataHeaderMap map = new DataHeaderMap().createFromCSVHeader(List.of("ID", "SSN"))
+        .mergeCanonicalHeaders(SSN_FIXED_LIST, Map.of("SOCIAL_SECURITY_NUMBER", "SSN"));
+      assertEquals(1, map.findIndexOfCanonicalName(Engine.SOCIAL_SECURITY_NUMBER));
+    } finally {
+      Locale.setDefault(original);
+    }
   }
 }
