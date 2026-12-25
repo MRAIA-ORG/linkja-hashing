@@ -9,9 +9,9 @@ import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 
 import static java.time.temporal.ChronoUnit.DAYS;
 
@@ -67,7 +67,6 @@ public class HashingStep implements IStep {
   private static final String projectSaltFieldId = "PRS";
   private static final String siteIdFieldId = "SID";
   private static final String dateOffsetFieldId = "DOF";
-
 
   public HashingStep(HashParameters parameters, HashMap<String, String> fieldIds) {
     this.parameters = parameters;
@@ -175,7 +174,7 @@ public class HashingStep implements IStep {
    */
   public String patientIDString(DataRow row) {
     long days = DAYS.between(this.convertedDateOfBirth, this.parameters.getPrivateDate());
-    String hashInput = String.format("%s%s%s%s%s%d%s%s",
+    String hashInput = String.format(Locale.ROOT, "%s%s%s%s%s%d%s%s",
       this.patientIdFieldId, row.get(Engine.PATIENT_ID_FIELD),
       this.siteIdFieldId, this.parameters.getSiteId(),
       this.dateOffsetFieldId, days,
