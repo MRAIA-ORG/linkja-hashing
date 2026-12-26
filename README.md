@@ -113,7 +113,7 @@ java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
     --patientFile ./data/project1_patients.csv --privateDate 01/01/2018
 ```
 
-Pipe-delimited input file with the output directory set
+Pipe-delimited input file with the output directory set. Create the output folder before the run because the program does not create it. Run `mkdir -p data/output` first:
 
 ```
 java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
@@ -121,6 +121,16 @@ java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
     --patientFile ./data/project1_patients.csv --privateDate 01/01/2018 \
     --outDirectory ./data/output/ --delimiter '|'
 ```
+
+#### Output files
+
+Each hashing run writes three files to the output folder:
+
+* `hashes_*.enc`: the encrypted hash file to send to the aggregator.
+* `DONOTSEND_crosswalk_*.csv`: a plain-text CSV file with columns `patient_id` and `PIDHASH`. It maps each `patient_id` to its `PIDHASH`.
+* `DONOTSEND_invaliddata_*.csv`: a plain-text CSV file with columns `row_number`, `patient_id`, `first_name`, `last_name`, `date_of_birth`, `social_security_number`, and `error_description`. It holds rejected rows: row number, patient ID, first name, last name, date of birth, SSN, and error reason.
+
+**Do not send these two files outside your site.** Both `DONOTSEND` files are plain text and hold patient data from your site.
 
 #### Run config
 
@@ -161,7 +171,7 @@ Rules:
 * A key that is not one of the keys above, e.g. the typo `input.date_fromat`, stops the run, and the message gives the line the key starts on. It names the key only when `=` or `:` follows the key on its line. It never prints the text after the key. So a line with no `=` or `:`, e.g. `site.private_date01/01/2018` or `site.private_date2018 01 01`, is never printed.
 * A run config file that is not found or is not UTF-8 stops the run, and the message says which. A folder given as `--config` stops the run, and the message says it must be a file.
 * A flag on the command line wins over the same key in the file, e.g. `--delimiter "|"` wins over `input.delimiter=,`.
-* `output.directory` and `--outDirectory` are the same setting. Without either, the output goes to the current directory.
+* `output.directory` and `--outDirectory` are the same setting. Without either, the output goes to the current directory. The output folder must exist before the run because the program does not create it. Create `out` (e.g. `mkdir -p out`) before you run with `output.directory=out/`.
 * A relative path is read from the folder where you run `java`. Write paths with `/`. In a Properties file, `\` starts an escape, so `C:\keys\salt.txt` does not read as you expect. `C:/keys/salt.txt` works.
 * `input.date_format` is the format of the birth date, as a Java date pattern. Use `uuuu` for the year (e.g. `uuuu/MM/dd`), because the date parser is strict. A time of day after the date is allowed, e.g. `dd/MM/uuuu HH:mm`, and so is a zone offset or zone name, e.g. `uuuu-MM-dd HH:mm XXX`, `uuuu-MM-dd VV` or `uuuu-MM-dd z`. The birth date is the date as written, and the zone is not applied to it. When it is set, only that format is accepted. Without it, the default birth date formats apply. A pattern that cannot read a full date back unchanged stops the run, e.g. `yyyy/MM/dd` or the two-digit year `dd/MM/uu`.
 * Without `input.date_format`, a birth date reads in any of these formats. Each one can have a time after it, e.g. `2001/2/3 13:02` or `2001/2/3 13:02:03`.
