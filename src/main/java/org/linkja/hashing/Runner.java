@@ -1,6 +1,5 @@
 package org.linkja.hashing;
 
-
 import org.linkja.core.*;
 import org.apache.commons.cli.*;
 
@@ -21,7 +20,7 @@ public class Runner {
   private static final String COLUMN_KEY_PREFIX = "column.";
   // The run config keys other than "column.<field>". DataHeaderMap checks the field of each column key.
   private static final Set<String> RUN_CONFIG_KEYS = Set.of("site.salt_file", "aggregator.public_key",
-    "site.private_date", "input.file", "input.delimiter", "input.date_format", "output.directory");
+    "site.private_date", "input.file", "input.delimiter", "input.date_format", "input.date_locale", "output.directory");
 
   public static void main(String[] args) {
     Options options = setUpCommandLine();
@@ -144,7 +143,7 @@ public class Runner {
     parameters.setOutputDirectory(outputDirectory.trim());
 
     if (runConfig != null) {
-      parameters.setDateFormat(runConfig.getProperty("input.date_format"));
+      parameters.setDateFormat(runConfig.getProperty("input.date_format"), runConfig.getProperty("input.date_locale"));
       parameters.setColumnMap(columnMap(runConfig));
     }
 

@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
-import java.util.Map;
+import java.util.*;
 
 /**
  * This represents a consolidated collection of parameters needed to run the engine.
@@ -257,25 +257,60 @@ public class EngineParameters {
     setMinSaltLength((minSaltLength == null) ? -1 : Integer.parseInt(minSaltLength.trim()));
   }
 
+  /** The locale of an input.date_locale value (BCP 47, e.g. en-US), or null when the value is null or blank. */
+  public static Locale parseDateLocale(String languageTag) throws LinkjaException {
+    if (languageTag == null || languageTag.trim().isEmpty()) {
+      return null;
+    }
+    String trimmed = languageTag.trim();
+    try {
+      Locale locale = new Locale.Builder().setLanguageTag(trimmed).build();
+      if (!locale.getLanguage().isEmpty() && Arrays.stream(Locale.getAvailableLocales())
+          .anyMatch(known -> known.getLanguage().equals(locale.getLanguage()))) {
+        return locale;
+      }
+    }
+    catch (IllformedLocaleException exc) {}  // The same message as for an unknown language
+    String message = "The input.date_locale \"%s\" cannot be used. Use a language tag, e.g. en-US, fr-FR or es-ES.";
+    throw new LinkjaException(String.format(message, trimmed));
+  }
+
   /**
    * Make the birth date parser for one Java date pattern. The pattern needs 'uuuu' for the year, because the parser
    * uses the strict resolver, as the default parser does.
    */
   public static DateTimeFormatter dateOfBirthFormatter(String pattern) {
-    return DateTimeFormatter.ofPattern(pattern).withResolverStyle(ResolverStyle.STRICT);
+    return dateOfBirthFormatter(pattern, null);
+  }
+
+  /** As above, with the language of the month names. A null locale means the language of the computer. */
+  public static DateTimeFormatter dateOfBirthFormatter(String pattern, Locale locale) {
+    DateTimeFormatter formatter = (locale == null) ? DateTimeFormatter.ofPattern(pattern)
+      : DateTimeFormatter.ofPattern(pattern, locale);
+    return formatter.withResolverStyle(ResolverStyle.STRICT);
   }
 
   public DateTimeFormatter getDateOfBirthFormatter() {
     return dateOfBirthFormatter;
   }
 
+  public void setDateFormat(String pattern) throws LinkjaException {
+    setDateFormat(pattern, null);
+  }
+
   /**
    * @param pattern The input.date_format value. When it is null or empty, the default birth date formats apply.
-   * @throws LinkjaException When the pattern cannot read back a full date before 2000 unchanged, e.g. "yyyy/MM/dd",
-   *                         which the strict resolver rejects, or "dd/MM/uu", which reads 1950 as 2050
+   * @param dateLocale The input.date_locale value. When it is null or blank, month names read in the computer language.
+   * @throws LinkjaException When the pattern cannot read back a full date before 2000 unchanged, e.g. "yyyy/MM/dd" or
+   *                         "dd/MM/uu", or the locale cannot be used, or a locale comes without a pattern
    */
-  public void setDateFormat(String pattern) throws LinkjaException {
+  public void setDateFormat(String pattern, String dateLocale) throws LinkjaException {
+    Locale locale = parseDateLocale(dateLocale);
     if (pattern == null || pattern.trim().isEmpty()) {
+      if (locale != null) {
+        throw new LinkjaException("The input.date_locale needs input.date_format. Set input.date_format, "
+          + "or remove input.date_locale.");
+      }
       this.dateOfBirthFormatter = ValidationFilterStep.DATE_OF_BIRTH_FORMATTER;
       return;
     }
@@ -285,7 +320,7 @@ public class EngineParameters {
     ZonedDateTime sample = ZonedDateTime.of(1950, 2, 3, 0, 0, 0, 0, ZoneOffset.UTC);
     String reason;
     try {
-      DateTimeFormatter formatter = dateOfBirthFormatter(trimmed);
+      DateTimeFormatter formatter = dateOfBirthFormatter(trimmed, locale);
       LocalDate readBack = LocalDate.parse(sample.format(formatter), formatter);
       if (readBack.equals(sample.toLocalDate())) {
         this.dateOfBirthFormatter = formatter;
