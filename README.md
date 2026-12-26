@@ -108,18 +108,18 @@ java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar --versio
 Required parameters specified
 
 ```
-java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar
-    --encryptionKey ./keys/public.key --saltFile ./data/project1_salt.txt
+java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
+    --encryptionKey ./keys/public.key --saltFile ./data/project1_salt.txt \
     --patientFile ./data/project1_patients.csv --privateDate 01/01/2018
 ```
 
-Pipe delimited file as input, and specify the output.  Also includes writing out the unhashed data as unencrypted text for debugging.
+Pipe-delimited input file with the output directory set
 
 ```
-java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar
-    --encryptionKey ./keys/public.key --saltFile ./data/project1_salt.txt
-    --patientFile ./data/project1_patients.csv --privateDate 01/01/2018
-    --outDirectory ./data/output/ --delimiter |
+java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
+    --encryptionKey ./keys/public.key --saltFile ./data/project1_salt.txt \
+    --patientFile ./data/project1_patients.csv --privateDate 01/01/2018 \
+    --outDirectory ./data/output/ --delimiter '|'
 ```
 
 #### Run config
