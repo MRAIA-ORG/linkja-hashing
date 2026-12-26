@@ -76,7 +76,7 @@ Note that where files are used for input, they can be specified as a relative or
 The patient file must have one column for each field. If two columns name the same field (e.g. `dob` and `birthdate`, or `ID` twice), the program stops before it writes any output. The accepted names for each field are in `src/main/resources/configuration/canonical-header-names.csv`.
 
 ### Hashing
-Usage: `java -Djava.library.path=. -jar Hashing-1.0-jar-with-dependencies.jar`
+Usage: `java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar`
 
 The program is expecting a minimum of four parameters:
 
@@ -102,13 +102,13 @@ There are additional optional parameters that you may also specify:
 Display the version information
 
 ```
-java -Djava.library.path=. -jar Hashing-1.0-jar-with-dependencies.jar --version
+java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar --version
 ```
 
 Required parameters specified
 
 ```
-java -Djava.library.path=. -jar Hashing-1.0-jar-with-dependencies.jar
+java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar
     --encryptionKey ./keys/public.key --saltFile ./data/project1_salt.txt
     --patientFile ./data/project1_patients.csv --privateDate 01/01/2018
 ```
@@ -116,7 +116,7 @@ java -Djava.library.path=. -jar Hashing-1.0-jar-with-dependencies.jar
 Pipe delimited file as input, and specify the output.  Also includes writing out the unhashed data as unencrypted text for debugging.
 
 ```
-java -Djava.library.path=. -jar Hashing-1.0-jar-with-dependencies.jar
+java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar
     --encryptionKey ./keys/public.key --saltFile ./data/project1_salt.txt
     --patientFile ./data/project1_patients.csv --privateDate 01/01/2018
     --outDirectory ./data/output/ --delimiter |
@@ -127,7 +127,7 @@ java -Djava.library.path=. -jar Hashing-1.0-jar-with-dependencies.jar
 You can put all the settings of a run in one run config file, and give only `--config`:
 
 ```
-java -Djava.library.path=. -jar Hashing-1.1.1-jar-with-dependencies.jar --config run.properties
+java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar --config run.properties
 ```
 
 The run config is a Java Properties file in UTF-8, one `key=value` on each line:
