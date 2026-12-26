@@ -113,7 +113,7 @@ java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
     --patientFile ./data/project1_patients.csv --privateDate 01/01/2018
 ```
 
-Pipe-delimited input file with the output directory set. Create the output folder before the run because the program does not create it. Run `mkdir -p data/output` first:
+Pipe-delimited input file with the output directory set. Make the output folder before the run because the program does not make it. Run `mkdir -p data/output` first.
 
 ```
 java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
@@ -128,9 +128,11 @@ Each hashing run writes three files to the output folder:
 
 * `hashes_*.enc`: the encrypted hash file to send to the aggregator.
 * `DONOTSEND_crosswalk_*.csv`: a plain-text CSV file with columns `patient_id` and `PIDHASH`. It maps each `patient_id` to its `PIDHASH`.
-* `DONOTSEND_invaliddata_*.csv`: a plain-text CSV file with columns `row_number`, `patient_id`, `first_name`, `last_name`, `date_of_birth`, `social_security_number`, and `error_description`. It holds rejected rows: row number, patient ID, first name, last name, date of birth, SSN, and error reason.
+* `DONOTSEND_invaliddata_*.csv`: a plain-text CSV file that holds rejected rows. Its columns are `row_number`, `patient_id`, `first_name`, `last_name`, `date_of_birth`, `social_security_number`, and `error_description`.
 
 **Do not send these two files outside your site.** Both `DONOTSEND` files are plain text and hold patient data from your site.
+
+A run that ends with an `ERROR` line removes the output files it made. If a removal fails, the program prints an `Also failed:` line. If you interrupt a run (e.g. with Ctrl+C), partial files can stay. Do not send them.
 
 #### Run config
 
