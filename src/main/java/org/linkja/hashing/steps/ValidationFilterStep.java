@@ -78,14 +78,16 @@ public class ValidationFilterStep implements IStep {
    *   - number symbol (#)
    *   - underscore (_)
    */
-  public static final Pattern PatientIDRegex = Pattern.compile("^[a-z0-9 \\-\\.\\#_]*[a-z0-9]+[a-z0-9 \\-\\.\\#_]*$", Pattern.CASE_INSENSITIVE);
+  public static final Pattern PatientIDRegex = Pattern.compile(
+    "^[ \\-\\.\\#_]*[a-z0-9][a-z0-9 \\-\\.\\#_]*$", Pattern.CASE_INSENSITIVE);
 
   /**
    * Matches the name component against the following rules:
    * - Must have at least two alphabetic characters anywhere in the string
-   * - All other characters are allowed
+   * - All other characters are allowed, except a line end
    */
-  public static final Pattern NameRegex = Pattern.compile(".*[a-z]+.*[a-z]+.*", Pattern.CASE_INSENSITIVE);
+  public static final Pattern NameRegex = Pattern.compile(
+    "[^a-z\\n\\r\\x85\\u2028\\u2029]*[a-z][^a-z\\n\\r\\x85\\u2028\\u2029]*[a-z].*", Pattern.CASE_INSENSITIVE);
 
   /**
    * SSNs that are considered invalid because they have been used in advertisements.
