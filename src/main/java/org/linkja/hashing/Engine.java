@@ -159,7 +159,8 @@ public class Engine {
 
     // Build our thread pool and task queue - these are configured with a set number of threads (that the user can define),
     // and will run such that that number of threads is the total amount of work we have queued up.
-    ExecutorService threadPool = createThreadPool(parameters.getNumWorkerThreads());
+    int numThreads = this.parameters.getNumWorkerThreads();
+    ExecutorService threadPool = createThreadPool(numThreads);
     ExecutorCompletionService<List<DataRow>> taskQueue = new ExecutorCompletionService<List<DataRow>>(threadPool);
 
     boolean finished = false;
@@ -173,7 +174,6 @@ public class Engine {
       sink.open(siteId, projectId, runTime);
 
       int batchSize = this.parameters.getBatchSize();
-      int numThreads = this.parameters.getNumWorkerThreads();
       ArrayList<DataRow> batch = new ArrayList<DataRow>(batchSize);  // Pre-allocate the memory
       for (CSVRecord csvRecord : parser) {
         String patientId = csvRecord.get(patientIdIndex).trim();
@@ -204,13 +204,9 @@ public class Engine {
 
           System.out.printf("Loaded %d records for hashing\r\n", csvRecord.getRecordNumber());
 
-          // As we submit a new batch to be worked on, we will look to see if we're exceeding the number of threads we
-          // wanted to have running.  If so, we'll start clearing up results (if they are done) and writing them up, which
-          // will keep memory usage manageable.
+          // Keep fewer unwritten batches than worker threads, so that memory use stays limited.
           // A problem here throws, so the finally block below stops the work and removes the files.
-          while (((ThreadPoolExecutor) threadPool).getActiveCount() >= numThreads) {
-            rowWriter.processPendingWork(taskQueue, sink, numSubmittedJobs, false);
-          }
+          rowWriter.processPendingWork(taskQueue, sink, numSubmittedJobs, numThreads - 1);
         }
       }
 
@@ -221,7 +217,8 @@ public class Engine {
         numSubmittedJobs++;
       }
 
-      rowWriter.processPendingWork(taskQueue, sink, numSubmittedJobs, true);
+      rowWriter.processPendingWork(taskQueue, sink, numSubmittedJobs, 0);
+      System.out.println("All jobs have been processed");
       HashingReport report = rowWriter.toReport(numInputRows);
       sink.finish(report.hashedRows());
 

@@ -1,7 +1,10 @@
 package org.linkja.hashing;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.linkja.core.LinkjaException;
 
 import java.io.IOException;
@@ -160,6 +163,66 @@ class HashingRunTest {
 
     assertEquals(new HashingReport(3, 4, 1, 0), report);
     assertEquals(4, sink.hashedLines.size());
+  }
+
+  /** The run goes on as soon as the last result is written. The limit is far below the old pause of 1.5 seconds. */
+  @Test
+  void run_LastResultWritten_FinishesWithoutPause() throws Exception {
+    long[] times = new long[2];
+    MemorySink sink = new MemorySink() {
+      @Override
+      public void writeHashedRow(long rowIndex, String patientId, String[] plainHashes) {
+        super.writeHashedRow(rowIndex, patientId, plainHashes);
+        times[0] = System.nanoTime();
+      }
+
+      @Override
+      public void finish(int totalHashedRows) {
+        times[1] = System.nanoTime();
+        super.finish(totalHashedRows);
+      }
+    };
+
+    new Engine(new EngineParameters(), EngineRunTest.createHashParameters()).run(new StringReader(EXTRACT), sink);
+
+    assertEquals(3, sink.hashedLines.size());
+    long pauseMillis = TimeUnit.NANOSECONDS.toMillis(times[1] - times[0]);
+    assertTrue(pauseMillis < 1000, "Pause after the last result: " + pauseMillis + " ms");
+  }
+
+  /** Each row is written one time with more batches than workers. One worker keeps the input order. */
+  @ParameterizedTest
+  @ValueSource(ints = { 1, 2, 5 })
+  @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void run_MoreBatchesThanWorkers_WritesEachRowOnce(int workers) throws Exception {
+    StringBuilder extract = new StringBuilder(HEADER);
+    List<String> expected = new ArrayList<>();
+    for (int row = 0; row < 2000; row++) {
+      extract.append("P").append(row).append(",Alice,Example,1980-01-15,\n");
+      expected.add("P" + row);
+    }
+    EngineParameters parameters = new EngineParameters();
+    parameters.setBatchSize(100);
+    parameters.setNumWorkerThreads(workers);
+    MemorySink sink = new MemorySink();
+
+    HashingReport report = new Engine(parameters, EngineRunTest.createHashParameters())
+      .run(new StringReader(extract.toString()), sink);
+
+    assertEquals(new HashingReport(2000, 2000, 0, 0), report);
+    List<String> written = new ArrayList<>(
+      sink.hashedLines.stream().map(line -> line.substring(0, line.indexOf(','))).toList());
+    if (workers > 1) {
+      written.sort(null);
+      expected.sort(null);
+    }
+    assertEquals(expected, written);
+  }
+
+  @Test
+  void processPendingWork_NegativeLimit_IsRejected() {
+    RowResultWriter writer = new RowResultWriter(EngineRunTest.createHashParameters(), Map.of());
+    assertThrows(IllegalArgumentException.class, () -> writer.processPendingWork(null, null, 0, -1));
   }
 
   @Test

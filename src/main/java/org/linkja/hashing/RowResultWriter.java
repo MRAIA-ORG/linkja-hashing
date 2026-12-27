@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorCompletionService;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Takes the completed rows of one run from the workers, hashes them and sends them to the sink. It holds the row
@@ -42,39 +40,25 @@ class RowResultWriter {
   }
 
   /**
-   * Check our queue of submitted work tasks and process the completed rows (writing them to our output).
+   * Write the results of completed jobs until at most maxPendingJobs submitted jobs remain. This call waits for a
+   * worker only while more jobs than that remain, so it never waits for a job that was not submitted.
    * @param taskQueue
    * @param sink
    * @param numSubmittedJobs
-   * @param waitUntilComplete
+   * @param maxPendingJobs
+   * @throws IllegalArgumentException When maxPendingJobs is negative, because the wait would then never end.
    * @throws LinkjaException When a worker or the writing of a result fails. The message names the failure.
    */
   void processPendingWork(ExecutorCompletionService<List<DataRow>> taskQueue, HashingOutputSink sink,
-                          int numSubmittedJobs, boolean waitUntilComplete) throws LinkjaException {
+                          int numSubmittedJobs, int maxPendingJobs) throws LinkjaException {
+    if (maxPendingJobs < 0) {
+      throw new IllegalArgumentException("maxPendingJobs must be >=0, but it is " + maxPendingJobs);
+    }
     try {
-      // Go through at least once to check the status of our jobs and process pending results.  If the flag has been
-      // set to wait until everything is completed, we will stay in a loop checking for completed work.
-      do {
-        // If we have completed all of the submitted jobs, we are all done.  If we have some outstanding, we are going to
-        // set a polling timeout.
-        if (this.numCompletedJobs == numSubmittedJobs) {
-          System.out.println("All jobs have been processed");
-          return;
-        }
-
-        Future<List<DataRow>> task = taskQueue.poll(500, TimeUnit.MILLISECONDS);
-        while (task != null) {
-          writeResults(task.get(), sink);
-          this.numCompletedJobs++;
-          task = taskQueue.poll(500, TimeUnit.MILLISECONDS);
-        }
-
-        // We will sleep briefly just so we're not churning waiting for work to finish.
-        if (waitUntilComplete) {
-          System.out.println("Waiting for all working threads to complete...");
-          Thread.sleep(1000);
-        }
-      } while (waitUntilComplete);
+      while (numSubmittedJobs - this.numCompletedJobs > maxPendingJobs) {
+        writeResults(taskQueue.take().get(), sink);
+        this.numCompletedJobs++;
+      }
     }
     catch (Exception exc) {
       if (exc instanceof InterruptedException) {
