@@ -14,6 +14,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -21,11 +22,14 @@ import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Writes one run to 3 files in the output folder: the hash file (format v1), the crosswalk and the invalid data file.
@@ -43,7 +47,11 @@ public class FileOutputSink implements HashingOutputSink {
   }
 
   // Open options of the output files: a run fails, and does not change the file, when a file of that name is there.
-  private static final OpenOption[] NEW_FILE = { StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE };
+  private static final Set<OpenOption> NEW_FILE = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+
+  // The files hold patient data, so only the user who runs the program can read or write them (mode 0600).
+  private static final FileAttribute<?> OWNER_ONLY =
+    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
 
   private static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER =
     DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT);
@@ -86,9 +94,15 @@ public class FileOutputSink implements HashingOutputSink {
     this.revertHashCall = revertHashCall;
   }
 
-  /** Opens a file for writing. It fails when a file of that name is there. */
+  /**
+   * Makes a file and opens it for writing. It fails when a file of that name is there. On Linux and macOS, the call
+   * that makes the file also makes it owner-only, so no other user can open it before the permissions are set. Windows
+   * has no POSIX permissions and refuses them with an error, so there the file gets the access rules of its folder.
+   */
   static OutputStream openNewFile(Path path) throws IOException {
-    return Files.newOutputStream(path, NEW_FILE);
+    boolean posix = path.getFileSystem().supportedFileAttributeViews().contains("posix");
+    FileAttribute<?>[] attributes = posix ? new FileAttribute<?>[] { OWNER_ONLY } : new FileAttribute<?>[0];
+    return Channels.newOutputStream(Files.newByteChannel(path, NEW_FILE, attributes));
   }
 
   @Override
@@ -164,13 +178,22 @@ public class FileOutputSink implements HashingOutputSink {
   @Override
   public void abort(Throwable failure) throws IOException {
     IOException problem = null;
-    for (Closeable file : new Closeable[] { this.hashStream, this.crosswalkWriter, this.invalidDataWriter }) {
-      try {
-        if (file != null) {
-          file.close();
+    // Each close writes the last bytes of its buffer, and that write fails on an interrupted thread. So clear the
+    // interrupt while the files close, and set it again for the caller.
+    boolean interrupted = Thread.interrupted();
+    try {
+      for (Closeable file : new Closeable[] { this.hashStream, this.crosswalkWriter, this.invalidDataWriter }) {
+        try {
+          if (file != null) {
+            file.close();
+          }
+        } catch (IOException exc) {
+          problem = addProblem(problem, exc, failure);
         }
-      } catch (IOException exc) {
-        problem = addProblem(problem, exc, failure);
+      }
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
       }
     }
     for (Path path : createdPaths) {
@@ -234,7 +257,7 @@ public class FileOutputSink implements HashingOutputSink {
     }
   }
 
-  /** A UTF-8 writer on the opened file. It is the writer that Files.newBufferedWriter(path, NEW_FILE) gives. */
+  /** A UTF-8 writer on the opened file. It encodes text the same way as the writer of Files.newBufferedWriter. */
   private BufferedWriter openWriter(Path path) throws IOException {
     return new BufferedWriter(new OutputStreamWriter(this.opener.open(path), StandardCharsets.UTF_8.newEncoder()));
   }
