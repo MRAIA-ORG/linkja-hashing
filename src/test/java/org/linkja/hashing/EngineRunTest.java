@@ -440,7 +440,7 @@ class EngineRunTest {
   }
 
   /** The lines of EXPECTED_HASHES_RESOURCE: patient ID, then the 11 hash values. */
-  private static List<String> expectedHashLines() throws Exception {
+  static List<String> expectedHashLines() throws Exception {
     List<String> lines = new ArrayList<>();
     try (InputStream stream = EngineRunTest.class.getResourceAsStream(EXPECTED_HASHES_RESOURCE)) {
       for (String line : new String(stream.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
@@ -452,15 +452,12 @@ class EngineRunTest {
     return lines;
   }
 
-  @SuppressWarnings("unchecked")
   private List<String> hashRows(String extract) throws Exception {
     Engine engine = new Engine(new EngineParameters(), createHashParameters());
-    engine.initialize();
-    HashMap<String, String> canonicalHeaderNames =
-      (HashMap<String, String>) FieldUtils.readStaticField(Engine.class, "canonicalHeaderNames", true);
+    ReferenceLists lists = ReferenceLists.loadDefaults();
 
     CSVParser parser = CSVParser.parse(new StringReader(extract), CSVFormat.DEFAULT.builder().setHeader().get());
-    DataHeaderMap headerMap = new DataHeaderMap().createFromCSVHeader(parser.getHeaderNames()).mergeCanonicalHeaders(canonicalHeaderNames);
+    DataHeaderMap headerMap = new DataHeaderMap().createFromCSVHeader(parser.getHeaderNames()).mergeCanonicalHeaders(lists.canonicalHeaderNames());
     FieldUtils.writeField(engine, "patientDataHeaderMap", headerMap, true);
 
     List<DataRow> rows = new ArrayList<>();
@@ -468,12 +465,10 @@ class EngineRunTest {
       rows.add(engine.csvRecordToDataRow(record));
     }
     rows = new EngineWorkerThread(rows, true, EngineParameters.DEFAULT_RECORD_EXCLUSION_MODE,
-      (ArrayList<String>) FieldUtils.readStaticField(Engine.class, "prefixes", true),
-      (ArrayList<String>) FieldUtils.readStaticField(Engine.class, "suffixes", true),
-      (HashMap<String, String>) FieldUtils.readStaticField(Engine.class, "genericNames", true),
+      lists.prefixes(), lists.suffixes(), lists.genericNames(),
       ValidationFilterStep.DATE_OF_BIRTH_FORMATTER).call();
 
-    HashingStep hashingStep = (HashingStep) FieldUtils.readField(engine, "hashingStep", true);
+    HashingStep hashingStep = new HashingStep(createHashParameters(), new HashMap<>(lists.fieldIds()));
     List<String> lines = new ArrayList<>();
     for (DataRow row : rows) {
       hashingStep.run(row);
