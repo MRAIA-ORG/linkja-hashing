@@ -10,6 +10,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
@@ -53,7 +54,7 @@ class RunnerTest {
   }
 
   @Test
-  void runEngine_Succeeds_ExitsZeroWithThreeFiles(@TempDir Path dir) throws Exception {
+  void runEngine_Succeeds_ExitsZeroWithFourFiles(@TempDir Path dir) throws Exception {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     Engine engine = new Engine(EngineRunTest.runParameters(dir, outputDir), EngineRunTest.createHashParameters()) {
@@ -68,7 +69,7 @@ class RunnerTest {
     assertEquals(0, exitCode);
     assertEquals(List.of(), errorLines(out));
     assertTrue(out.toString(StandardCharsets.UTF_8).startsWith("Completed processing results:"), out.toString(StandardCharsets.UTF_8));
-    assertEquals(3, EngineRunTest.listFiles(outputDir).size());
+    assertEquals(4, EngineRunTest.listFiles(outputDir).size());
   }
 
   /** Ticket #101. A LinkageError inside a worker thread keeps the library message, as on the run thread. */
@@ -85,7 +86,7 @@ class RunnerTest {
     assertEquals(Set.of(), EngineRunTest.listFiles(outputDir));
   }
 
-  /** Ticket #101. Each of the 3 output files fails to close. The output has one "Also failed" line for each. */
+  /** Ticket #101. Each of the 4 output files fails to close. The output has one "Also failed" line for each. */
   @Test
   void runEngine_CloseFails_PrintsOneAlsoFailedLinePerFile(@TempDir Path dir) throws Exception {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
@@ -94,7 +95,7 @@ class RunnerTest {
     int exitCode = Runner.runEngine(EngineRunTest.closeFailingEngine(dir, outputDir), new PrintStream(out, true, StandardCharsets.UTF_8));
 
     assertNotEquals(0, exitCode);
-    assertEquals(List.of("  Also failed: close failed", "  Also failed: close failed", "  Also failed: close failed"),
+    assertEquals(Collections.nCopies(4, "  Also failed: close failed"),
       out.toString(StandardCharsets.UTF_8).lines().filter(line -> line.startsWith("  Also failed: ")).collect(Collectors.toList()));
   }
 

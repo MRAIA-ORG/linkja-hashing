@@ -38,7 +38,7 @@ class OutputFileNameTest {
     }
     File publicKey = EngineRunTest.runParameters(dir, outputDir).getEncryptionKeyFile();
     Set<Path> before = allPaths(dir);
-    FileOutputSink sink = new FileOutputSink(outputDir, publicKey);
+    FileOutputSink sink = new FileOutputSink(outputDir, publicKey, HashFileSidecarTest.defaultSidecar());
 
     assertAll(
       () -> assertRefused(sink, unsafe, "project1", "site ID"),
@@ -49,10 +49,10 @@ class OutputFileNameTest {
   /** The opener keeps the bytes in memory, so the test writes no file into the current folder. */
   @ParameterizedTest
   @ValueSource(strings = { ".", "./", "", "out", "out/../out", ".." })
-  void open_GoodIdInRelativeFolder_OpensThreeFilesInThatFolder(String folder, @TempDir Path dir) throws Exception {
+  void open_GoodIdInRelativeFolder_OpensFourFilesInThatFolder(String folder, @TempDir Path dir) throws Exception {
     List<Path> opened = new ArrayList<>();
     File publicKey = EngineRunTest.runParameters(dir, dir).getEncryptionKeyFile();
-    FileOutputSink sink = new FileOutputSink(Path.of(folder), publicKey, path -> {
+    FileOutputSink sink = new FileOutputSink(Path.of(folder), publicKey, HashFileSidecarTest.defaultSidecar(), path -> {
       opened.add(path);
       return new ByteArrayOutputStream();
     }, null, null);
@@ -62,7 +62,8 @@ class OutputFileNameTest {
     assertEquals(List.of(
       Path.of(folder).resolve("hashes_site.1_My Project_20260102030405.enc"),
       Path.of(folder).resolve("DONOTSEND_crosswalk_site.1_My Project_20260102030405.csv"),
-      Path.of(folder).resolve("DONOTSEND_invaliddata_site.1_My Project_20260102030405.csv")), opened);
+      Path.of(folder).resolve("DONOTSEND_invaliddata_site.1_My Project_20260102030405.csv"),
+      Path.of(folder).resolve("hashes_site.1_My Project_20260102030405.enc.meta")), opened);
   }
 
   @ParameterizedTest

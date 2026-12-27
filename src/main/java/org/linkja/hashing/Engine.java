@@ -113,8 +113,11 @@ public class Engine {
    */
   public HashingReport run() throws IOException, URISyntaxException, LinkjaException, InterruptedException {
     try (BufferedReader csvReader = new BufferedReader(new FileReader(parameters.getPatientFile()))) {
+      initialize();  // The .meta file needs the reference lists
+      HashFileSidecar sidecar = new HashFileSidecar(Engine.class.getPackage().getImplementationVersion(),
+        this.parameters, this.referenceLists);
       FileOutputSink sink = new FileOutputSink(parameters.getOutputDirectory(), parameters.getEncryptionKeyFile(),
-        this::openOutput, this::createSecureHash, this::revertSecureHash);
+        sidecar, this::openOutput, this::createSecureHash, this::revertSecureHash);
       HashingReport report = run(csvReader, sink);
       this.executionReport = new ArrayList<>(report.toLines());
       return report;

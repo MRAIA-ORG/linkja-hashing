@@ -126,15 +126,18 @@ java -Djava.library.path=. -jar Hashing-X.Y.Z-jar-with-dependencies.jar \
 
 #### Output files
 
-Each hashing run writes three files to the output folder:
+Each hashing run writes four files to the output folder:
 
 * `hashes_*.enc`: the encrypted hash file to send to the aggregator.
+* `hashes_*.enc.meta`: a small text file about the hash file. Send it together with its `.enc` file. It gives the program version, the settings that change hash values, a SHA-256 checksum of each reference list (e.g. the name prefixes), and the SHA-256 checksum of the hash file. It holds no salt, private date, key, folder or patient data. It is UTF-8 text with one `key=value` on each line.
 * `DONOTSEND_crosswalk_*.csv`: a plain-text CSV file with columns `patient_id` and `PIDHASH`. It maps each `patient_id` to its `PIDHASH`.
 * `DONOTSEND_invaliddata_*.csv`: a plain-text CSV file that holds rejected rows. Its columns are `row_number`, `patient_id`, `first_name`, `last_name`, `date_of_birth`, `social_security_number`, and `error_description`. If a text value starts with `=`, `+`, `-`, `@`, a tab or a carriage return, the program puts a single quote (`'`) before it, e.g. `-7` becomes `'-7`. This helps to stop a spreadsheet program from running the value as a formula. To find a rejected row in the input file, use `row_number`. The first row after the header is row 1. The crosswalk keeps each `patient_id` as it is.
 
-**Do not send these two files outside your site.** Both `DONOTSEND` files are plain text and hold patient data from your site.
+**Do not send the two `DONOTSEND` files outside your site.** Both are plain text and hold patient data from your site.
 
-On Linux and macOS, only the user who runs the program can read or write the three files (mode `0600`). To let a different user read a file, change its permissions after the run. On Windows, the files get the access rules of the output folder, so limit that folder to the users who need it. Files from earlier versions keep their old permissions.
+To check a hash file for damage, e.g. after a transfer, run `sha256sum` on the `.enc` file (on macOS, `shasum -a 256`). Compare the result with `hash_file_sha256` in the `.meta` file. If the two values differ, do not use the hash file. This finds damage only. It does not show that nobody changed the files on purpose. Two sites that hash with the same settings and lists have the same `settings_lists_sha256`.
+
+On Linux and macOS, only the user who runs the program can read or write the four files (mode `0600`). To let a different user read a file, change its permissions after the run. On Windows, the files get the access rules of the output folder, so limit that folder to the users who need it. Files from earlier versions keep their old permissions.
 
 A run that ends with an `ERROR` line removes the output files it made. If a removal fails, the program prints an `Also failed:` line. If you interrupt a run (e.g. with Ctrl+C), partial files can stay. Do not send them.
 

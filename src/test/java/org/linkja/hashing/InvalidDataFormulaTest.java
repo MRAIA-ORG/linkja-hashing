@@ -94,8 +94,8 @@ class InvalidDataFormulaTest {
   /** Writes each row (its 6 text cells) with row numbers from 1. Returns the text of the invalid data file. */
   private static String writeRows(Path dir, String[]... rows) throws Exception {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
-    FileOutputSink sink =
-      new FileOutputSink(outputDir, EngineRunTest.runParameters(dir, outputDir).getEncryptionKeyFile());
+    FileOutputSink sink = new FileOutputSink(outputDir,
+      EngineRunTest.runParameters(dir, outputDir).getEncryptionKeyFile(), HashFileSidecarTest.defaultSidecar());
     sink.open("site1", "project1", LocalDateTime.now(CLOCK));
     try {
       for (int index = 0; index < rows.length; index++) {
