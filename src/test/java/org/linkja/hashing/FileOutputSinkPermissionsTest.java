@@ -4,11 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.linkja.core.LinkjaException;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.nio.channels.SeekableByteChannel;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,6 +76,25 @@ class FileOutputSinkPermissionsTest {
     }
   }
 
+  /** A link with the name of an output file must not send patient data to the file it points to. */
+  @ParameterizedTest
+  @ValueSource(booleans = { true, false })
+  void openNewFile_SymbolicLink_IsRefused(boolean targetIsThere, @TempDir Path dir) throws Exception {
+    assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+    Path target = dir.resolve("target.csv");
+    if (targetIsThere) {
+      Files.writeString(target, "earlier text");
+    }
+    Path link = Files.createSymbolicLink(dir.resolve("link.csv"), target);
+
+    assertThrows(FileAlreadyExistsException.class, () -> FileOutputSink.openNewFile(link));
+
+    assertEquals(targetIsThere, Files.exists(target));
+    if (targetIsThere) {
+      assertEquals("earlier text", Files.readString(target));
+    }
+  }
+
   /** An interrupt closes a file channel in the middle of a write, and close writes the last bytes of the buffer. */
   @Test
   void abort_InterruptedThread_AddsNoFailureAndKeepsInterruptFlag(@TempDir Path dir) throws Exception {
@@ -81,13 +102,15 @@ class FileOutputSinkPermissionsTest {
     FileOutputSink sink = openSink(dir, outputDir);
     LinkjaException failure = new LinkjaException("the run was interrupted");
 
+    boolean interrupted;
     Thread.currentThread().interrupt();
     try {
       sink.abort(failure);
     } finally {
       // Thread.interrupted clears the flag, so the next test does not start interrupted.
-      assertTrue(Thread.interrupted());
+      interrupted = Thread.interrupted();
     }
+    assertTrue(interrupted);
     assertArrayEquals(new Throwable[0], failure.getSuppressed());
     assertEquals(Set.of(), EngineRunTest.listFiles(outputDir));
   }

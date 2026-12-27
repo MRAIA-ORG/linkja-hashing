@@ -87,8 +87,10 @@ class InvalidDataFormulaTest {
 
     List<CSVRecord> invalidData = parse(Files.readString(outputDir.resolve(INVALID_DATA_FILE)));
     assertEquals(1, invalidData.size());
-    assertEquals(List.of("2", "'-8", "'=1+1", "'@Sample", "'+bad-date", "'-12"),
-      invalidData.get(0).toList().subList(0, TEXT_CELLS));
+    List<String> cells = invalidData.get(0).toList();
+    int errorCell = cells.size() - 1;
+    assertEquals(List.of("2", "'-8", "'=1+1", "'@Sample", "'+bad-date", "'-12"), cells.subList(0, errorCell));
+    assertFalse(cells.get(errorCell).isBlank(), "The rejected row has an error description");
   }
 
   /** Writes each row (its 6 text cells) with row numbers from 1. Returns the text of the invalid data file. */

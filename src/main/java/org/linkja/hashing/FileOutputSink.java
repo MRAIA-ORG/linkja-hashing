@@ -291,9 +291,8 @@ public class FileOutputSink implements HashingOutputSink {
   }
 
   /**
-   * Utility method to create the CSVPrinter object with the appropriate header columns (based on parameters on how
-   * the Engine should run)
-   * @return The instantiated CSVPrinter object
+   * Makes the header of the hash file and writes it to the hash stream. The row count in it is 0 until finish.
+   * @return The metadata of the header, which finish uses to write the row count
    * @throws IOException
    */
   private EncryptedHashFileMetadata initializeHashStream(String siteId, String projectId) throws IOException, LinkjaException {

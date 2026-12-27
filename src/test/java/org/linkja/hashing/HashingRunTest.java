@@ -7,7 +7,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.linkja.core.LinkjaException;
 
-import java.io.IOException;
 import java.io.StringReader;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
@@ -23,7 +22,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -33,7 +31,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -49,62 +46,6 @@ class HashingRunTest {
   private static final String DUPLICATE_ID_EXTRACT = HEADER
     + "P001,Alice,Example,1980-01-15,\n"
     + "P001,Robert,Sample,1975-12-02,\n";
-
-  /** A sink that keeps everything in memory. */
-  private static class MemorySink implements HashingOutputSink {
-    final List<String> calls = new ArrayList<>();
-    final List<String> hashedLines = new ArrayList<>();
-    final List<List<Object>> invalidRows = new ArrayList<>();
-    final CyclicBarrier openBarrier;
-    LocalDateTime runTime;
-    Throwable abortedBy;
-    int finishedRows = -1;
-
-    MemorySink() {
-      this(null);
-    }
-
-    /** With a barrier, open() waits for the other runs, so that the runs overlap. */
-    MemorySink(CyclicBarrier openBarrier) {
-      this.openBarrier = openBarrier;
-    }
-
-    @Override
-    public void open(String siteId, String projectId, LocalDateTime runTime) throws IOException {
-      calls.add("open " + siteId + " " + projectId);
-      this.runTime = runTime;
-      if (openBarrier != null) {
-        try {
-          openBarrier.await(30, TimeUnit.SECONDS);
-        } catch (InterruptedException | BrokenBarrierException | TimeoutException exc) {
-          throw new IOException("The runs did not overlap", exc);
-        }
-      }
-    }
-
-    @Override
-    public void writeHashedRow(long rowIndex, String patientId, String[] plainHashes) {
-      hashedLines.add(patientId + "," + String.join(",", plainHashes).toUpperCase());
-    }
-
-    @Override
-    public void writeInvalidRow(long rowNumber, String patientId, String firstName, String lastName,
-                                String dateOfBirth, String ssn, String errorDescription) {
-      invalidRows.add(List.of(rowNumber, patientId, firstName, lastName, dateOfBirth, ssn, errorDescription));
-    }
-
-    @Override
-    public void finish(int totalHashedRows) {
-      calls.add("finish");
-      this.finishedRows = totalHashedRows;
-    }
-
-    @Override
-    public void abort(Throwable failure) {
-      calls.add("abort");
-      this.abortedBy = failure;
-    }
-  }
 
   @Test
   void run_InMemorySinkAndFixedClock_GivesReportTimeAndPlainHashes(@TempDir Path dir) throws Exception {
@@ -122,6 +63,7 @@ class HashingRunTest {
     assertEquals(new HashSet<>(EngineRunTest.expectedHashLines()), new HashSet<>(sink.hashedLines));
     assertEquals(1, sink.invalidRows.size());
     assertEquals(List.of(4L, "P004", "Dana", "Invalid", "not-a-date", ""), sink.invalidRows.get(0).subList(0, 6));
+    assertFalse(((String) sink.invalidRows.get(0).get(6)).isBlank(), "The rejected row has an error description");
     assertEquals(List.of("open site1 project1", "finish"), sink.calls);
     assertEquals(3, sink.finishedRows);
     assertEquals(Set.of(), EngineRunTest.listFiles(outputDir));
@@ -186,6 +128,7 @@ class HashingRunTest {
     new Engine(new EngineParameters(), EngineRunTest.createHashParameters()).run(new StringReader(EXTRACT), sink);
 
     assertEquals(3, sink.hashedLines.size());
+    assertEquals(3, sink.finishedRows);
     long pauseMillis = TimeUnit.NANOSECONDS.toMillis(times[1] - times[0]);
     assertTrue(pauseMillis < 1000, "Pause after the last result: " + pauseMillis + " ms");
   }
