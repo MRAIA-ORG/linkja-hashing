@@ -128,7 +128,7 @@ Each hashing run writes three files to the output folder:
 
 * `hashes_*.enc`: the encrypted hash file to send to the aggregator.
 * `DONOTSEND_crosswalk_*.csv`: a plain-text CSV file with columns `patient_id` and `PIDHASH`. It maps each `patient_id` to its `PIDHASH`.
-* `DONOTSEND_invaliddata_*.csv`: a plain-text CSV file that holds rejected rows. Its columns are `row_number`, `patient_id`, `first_name`, `last_name`, `date_of_birth`, `social_security_number`, and `error_description`.
+* `DONOTSEND_invaliddata_*.csv`: a plain-text CSV file that holds rejected rows. Its columns are `row_number`, `patient_id`, `first_name`, `last_name`, `date_of_birth`, `social_security_number`, and `error_description`. If a text value starts with `=`, `+`, `-`, `@`, a tab or a carriage return, the program puts a single quote (`'`) before it, e.g. `-7` becomes `'-7`. This helps to stop a spreadsheet program from running the value as a formula. To find a rejected row in the input file, use `row_number`. The first row after the header is row 1. The crosswalk keeps each `patient_id` as it is.
 
 **Do not send these two files outside your site.** Both `DONOTSEND` files are plain text and hold patient data from your site.
 
