@@ -132,6 +132,8 @@ Each hashing run writes three files to the output folder:
 
 **Do not send these two files outside your site.** Both `DONOTSEND` files are plain text and hold patient data from your site.
 
+On Linux and macOS, only the user who runs the program can read or write the three files (mode `0600`). To let a different user read a file, change its permissions after the run. On Windows, the files get the access rules of the output folder, so limit that folder to the users who need it. Files from earlier versions keep their old permissions.
+
 A run that ends with an `ERROR` line removes the output files it made. If a removal fails, the program prints an `Also failed:` line. If you interrupt a run (e.g. with Ctrl+C), partial files can stay. Do not send them.
 
 #### Run config
