@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 /**
@@ -15,14 +16,14 @@ public class EngineWorkerThread implements Callable<List<DataRow>> {
   private List<DataRow> dataRows;
   private boolean runNormalizationStep;
   private EngineParameters.RecordExclusionMode exclusionMode;
-  private static ArrayList<String> prefixes = null;
-  private static ArrayList<String> suffixes = null;
-  private static HashMap<String, String> genericNames = null;
+  private final List<String> prefixes;
+  private final List<String> suffixes;
+  private final Map<String, String> genericNames;
   private DateTimeFormatter dateOfBirthFormatter;
 
   public EngineWorkerThread(List<DataRow> dataRows, boolean runNormalizationStep,
                             EngineParameters.RecordExclusionMode exclusionMode,
-                            ArrayList<String> prefixes, ArrayList<String> suffixes, HashMap<String, String> genericNames,
+                            List<String> prefixes, List<String> suffixes, Map<String, String> genericNames,
                             DateTimeFormatter dateOfBirthFormatter) {
     this.dataRows = new ArrayList<DataRow>(dataRows);
     this.runNormalizationStep = runNormalizationStep;
@@ -45,7 +46,7 @@ public class EngineWorkerThread implements Callable<List<DataRow>> {
     // the processing pipeline.
     // TODO - If the user said they have already provided the exception flag, should we confirm that?
     if (exclusionMode == EngineParameters.RecordExclusionMode.GenerateExclusions) {
-      steps.add(new ExclusionStep(this.genericNames));
+      steps.add(new ExclusionStep(new HashMap<>(this.genericNames)));
     }
 
     // For the initial release, we disabled permuting last names: https://github.com/linkja/linkja-hashing/issues/13

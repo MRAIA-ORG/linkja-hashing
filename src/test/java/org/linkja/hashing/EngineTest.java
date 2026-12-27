@@ -102,7 +102,6 @@ class EngineTest {
     Locale original = Locale.getDefault();
     Locale.setDefault(Locale.forLanguageTag("tr-TR"));
     try {
-      FieldUtils.writeStaticField(Engine.class, "canonicalHeaderNames", null, true);
       Path outputDir = Files.createDirectory(dir.resolve("out"));
       String extract =
         "ENTERPRISEID,first_name,last_name,date_of_birth\n" +
@@ -120,7 +119,6 @@ class EngineTest {
       }.run();
     } finally {
       Locale.setDefault(original);
-      FieldUtils.writeStaticField(Engine.class, "canonicalHeaderNames", null, true);
     }
   }
 }

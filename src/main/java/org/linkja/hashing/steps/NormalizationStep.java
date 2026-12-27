@@ -6,15 +6,15 @@ import org.linkja.hashing.Engine;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 public class NormalizationStep implements IStep {
   public static final DateTimeFormatter NORMALIZED_DATE_OF_BIRTH_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-  private static ArrayList<String> prefixes = null;
-  private static ArrayList<String> suffixes = null;
+  private final List<String> prefixes;
+  private final List<String> suffixes;
   private final DateTimeFormatter dateOfBirthFormatter;
 
   /**
@@ -22,7 +22,7 @@ public class NormalizationStep implements IStep {
    * @param prefixes A list of prefixes used by the normalization step
    * @param suffixes A list of suffixes used by the normalization step
    */
-  public NormalizationStep(ArrayList<String> prefixes, ArrayList<String> suffixes) {
+  public NormalizationStep(List<String> prefixes, List<String> suffixes) {
     this(prefixes, suffixes, ValidationFilterStep.DATE_OF_BIRTH_FORMATTER);
   }
 
@@ -32,14 +32,10 @@ public class NormalizationStep implements IStep {
    * @param suffixes A list of suffixes used by the normalization step
    * @param dateOfBirthFormatter The parser for birth dates, the same one the validation step uses
    */
-  public NormalizationStep(ArrayList<String> prefixes, ArrayList<String> suffixes, DateTimeFormatter dateOfBirthFormatter) {
+  public NormalizationStep(List<String> prefixes, List<String> suffixes, DateTimeFormatter dateOfBirthFormatter) {
     this.dateOfBirthFormatter = dateOfBirthFormatter;
-    if (this.prefixes == null) {
-      this.prefixes = prefixes;
-    }
-    if (this.suffixes == null) {
-      this.suffixes = suffixes;
-    }
+    this.prefixes = (prefixes == null) ? List.of() : List.copyOf(prefixes);
+    this.suffixes = (suffixes == null) ? List.of() : List.copyOf(suffixes);
   }
 
   @Override

@@ -1,0 +1,311 @@
+package org.linkja.hashing;
+
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
+import org.linkja.core.EncryptedHashFileMetadata;
+import org.linkja.core.LinkjaException;
+import org.linkja.crypto.Library;
+import org.linkja.hashing.steps.HashingStep;
+
+import java.io.BufferedOutputStream;
+import java.io.BufferedWriter;
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.OpenOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Writes one run to 3 files in the output folder: the hash file (format v1), the crosswalk and the invalid data file.
+ * The file names hold the site ID, the project ID and the run time. One object serves one run at a time.
+ */
+public class FileOutputSink implements HashingOutputSink {
+  /** Opens one new output file. */
+  interface OutputOpener {
+    OutputStream open(Path path) throws IOException;
+  }
+
+  /** A call that makes or reverts the secure form of one hash value. */
+  interface SecureHashCall {
+    String apply(String hash, byte[] sessionKey, String rowId, String columnId);
+  }
+
+  // Open options of the output files: a run fails, and does not change the file, when a file of that name is there.
+  private static final OpenOption[] NEW_FILE = { StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE };
+
+  private static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER =
+    DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT);
+
+  private final Path outputDirectory;
+  private final File rsaPublicKey;
+  private final OutputOpener opener;
+  private final SecureHashCall secureHashCall;
+  private final SecureHashCall revertHashCall;
+
+  // Each output file is opened only if it is not there yet, so every file in createdPaths is this run's own. If the
+  // run does not finish, abort closes the files and removes those files, so a partial file is never taken for a
+  // finished one.
+  private final List<Path> createdPaths = new ArrayList<>();
+  private Path hashPath;
+  private BufferedOutputStream hashStream;
+  private BufferedWriter crosswalkWriter;
+  private BufferedWriter invalidDataWriter;
+  private CSVPrinter crosswalkPrinter;
+  private CSVPrinter invalidDataPrinter;
+  private byte[] sessionKey;
+  private EncryptedHashFileMetadata metadata;
+
+  /**
+   * @param outputDirectory The folder that gets the 3 files
+   * @param rsaPublicKey The public key of the aggregator, which encrypts the session key of the hash file
+   */
+  public FileOutputSink(Path outputDirectory, File rsaPublicKey) {
+    this(outputDirectory, rsaPublicKey, FileOutputSink::openNewFile, Library::createSecureHash,
+      Library::revertSecureHash);
+  }
+
+  /** As above, with the file and crypto calls of the caller, so that Engine can let a test replace them. */
+  FileOutputSink(Path outputDirectory, File rsaPublicKey, OutputOpener opener, SecureHashCall secureHashCall,
+                 SecureHashCall revertHashCall) {
+    this.outputDirectory = outputDirectory;
+    this.rsaPublicKey = rsaPublicKey;
+    this.opener = opener;
+    this.secureHashCall = secureHashCall;
+    this.revertHashCall = revertHashCall;
+  }
+
+  /** Opens a file for writing. It fails when a file of that name is there. */
+  static OutputStream openNewFile(Path path) throws IOException {
+    return Files.newOutputStream(path, NEW_FILE);
+  }
+
+  @Override
+  public void open(String siteId, String projectId, LocalDateTime runTime) throws IOException, LinkjaException {
+    // Forget the earlier run first, so that a failure of this run never removes the files of that run.
+    reset();
+    createdPaths.clear();
+
+    // Open up our output streams for hash results, crosswalks and invalid results.  We may have an optional 4th file
+    // for a file mixing hashes and PHI.
+    String fileTimestamp = runTime.format(FILE_TIMESTAMP_FORMATTER);
+    this.hashPath = Paths.get(this.outputDirectory.toString(),
+            String.format("hashes_%s_%s_%s.enc", siteId, projectId, fileTimestamp));
+    Path crosswalkPath = Paths.get(this.outputDirectory.toString(),
+            String.format("DONOTSEND_crosswalk_%s_%s_%s.csv", siteId, projectId, fileTimestamp));
+    Path invalidDataPath = Paths.get(this.outputDirectory.toString(),
+            String.format("DONOTSEND_invaliddata_%s_%s_%s.csv", siteId, projectId, fileTimestamp));
+
+    try {
+      this.hashStream = new BufferedOutputStream(this.opener.open(this.hashPath));
+      createdPaths.add(this.hashPath);
+      this.crosswalkWriter = openWriter(crosswalkPath);
+      createdPaths.add(crosswalkPath);
+      this.invalidDataWriter = openWriter(invalidDataPath);
+      createdPaths.add(invalidDataPath);
+    } catch (FileAlreadyExistsException exc) {
+      throw new LinkjaException(String.format("The output file %s is already there. Move it out of the output folder, and run again.", exc.getFile()));
+    }
+    this.crosswalkPrinter = createCrosswalkPrinter(this.crosswalkWriter);
+    this.invalidDataPrinter = createInvalidDataPrinter(this.invalidDataWriter);
+
+    this.sessionKey = Library.generateKey(Engine.SESSION_KEY_LENGTH);
+    this.metadata = initializeHashStream(siteId, projectId);
+  }
+
+  @Override
+  public void writeHashedRow(long rowIndex, String patientId, String[] plainHashes) throws IOException {
+    String rowIdString = Long.toString(rowIndex);
+
+    String securePidHash = getSecureHashString(plainHashes[0], rowIdString, "1");
+    String auditablePidHash = this.revertHashCall.apply(securePidHash, this.sessionKey, rowIdString, "1").toUpperCase(Locale.ROOT);
+    this.crosswalkPrinter.printRecord(patientId, auditablePidHash);
+
+    this.hashStream.write(securePidHash.getBytes());
+    // The column IDs of the hash file start at 1, and column 1 is the patient ID hash above.
+    for (int index = 1; index < plainHashes.length; index++) {
+      this.hashStream.write(getSecureHash(plainHashes[index], rowIdString, Integer.toString(index + 1)));
+    }
+  }
+
+  @Override
+  public void writeInvalidRow(long rowNumber, String patientId, String firstName, String lastName, String dateOfBirth,
+                              String ssn, String errorDescription) throws IOException {
+    this.invalidDataPrinter.printRecord(rowNumber, patientId, firstName, lastName, dateOfBirth, ssn,
+      errorDescription.replaceAll("\r\n", "|"));
+  }
+
+  @Override
+  public void finish(int totalHashedRows) throws IOException, LinkjaException {
+    closeWriters();
+
+    // Everything worked out okay.  Because it isn't until the end that we know the total number of rows written,
+    // this is where we need to update the metadata in our output file to include the total number of rows.
+    this.metadata.setNumHashRows(totalHashedRows);
+    this.metadata.writeUpdatedNumHashRows(this.hashPath.toFile());
+  }
+
+  /**
+   * Close the output files of a run that did not finish, and remove the ones the run made. Each file is closed and
+   * removed on its own, so one failure does not stop the others. When the run stopped on an error, a failure here is
+   * added to that error as a suppressed exception, so it does not hide it. Otherwise the first failure is thrown.
+   */
+  @Override
+  public void abort(Throwable failure) throws IOException {
+    IOException problem = null;
+    for (Closeable file : new Closeable[] { this.hashStream, this.crosswalkWriter, this.invalidDataWriter }) {
+      try {
+        if (file != null) {
+          file.close();
+        }
+      } catch (IOException exc) {
+        problem = addProblem(problem, exc, failure);
+      }
+    }
+    for (Path path : createdPaths) {
+      try {
+        Files.deleteIfExists(path);
+      } catch (IOException exc) {
+        problem = addProblem(problem, exc, failure);
+      }
+    }
+    createdPaths.clear();
+    reset();
+    if (problem != null) {
+      throw problem;
+    }
+  }
+
+  /** Drops the streams and the key material of the earlier run. */
+  private void reset() {
+    this.hashPath = null;
+    this.hashStream = null;
+    this.crosswalkWriter = null;
+    this.invalidDataWriter = null;
+    this.crosswalkPrinter = null;
+    this.invalidDataPrinter = null;
+    this.sessionKey = null;
+    this.metadata = null;
+  }
+
+  /** Adds exc to failure when there is one (and returns null), else to problem. Returns the problem to throw. */
+  private static IOException addProblem(IOException problem, IOException exc, Throwable failure) {
+    if (failure != null) {
+      failure.addSuppressed(exc);
+      return null;
+    }
+    if (problem == null) {
+      return exc;
+    }
+    problem.addSuppressed(exc);
+    return problem;
+  }
+
+  /**
+   * Helper method to attempt closing all of our file writers
+   * @throws IOException
+   */
+  private void closeWriters() throws IOException {
+    if (this.hashStream != null) {
+      this.hashStream.flush();
+      this.hashStream.close();
+      this.hashStream = null;
+    }
+
+    if (this.crosswalkWriter != null) {
+      this.crosswalkWriter.close();
+      this.crosswalkWriter = null;
+    }
+
+    if (this.invalidDataWriter != null) {
+      this.invalidDataWriter.close();
+      this.invalidDataWriter = null;
+    }
+  }
+
+  /** A UTF-8 writer on the opened file. It is the writer that Files.newBufferedWriter(path, NEW_FILE) gives. */
+  private BufferedWriter openWriter(Path path) throws IOException {
+    return new BufferedWriter(new OutputStreamWriter(this.opener.open(path), StandardCharsets.UTF_8.newEncoder()));
+  }
+
+  /**
+   * Utility method to create the CSVPrinter object with the appropriate header columns (based on parameters on how
+   * the Engine should run)
+   * @return The instantiated CSVPrinter object
+   * @throws IOException
+   */
+  private EncryptedHashFileMetadata initializeHashStream(String siteId, String projectId) throws IOException, LinkjaException {
+    EncryptedHashFileMetadata metadata = new EncryptedHashFileMetadata(siteId, projectId, HASH_COLUMN_COUNT, 0, this.sessionKey, Library.getLibrarySignature());
+    metadata.write(this.hashStream, this.rsaPublicKey);
+    return metadata;
+  }
+
+  /**
+   * Creates a CSVPrinter object to be used for creating our crosswalk data
+   * @param writer
+   * @return
+   * @throws IOException
+   */
+  private CSVPrinter createCrosswalkPrinter(BufferedWriter writer) throws IOException {
+    CSVFormat format = CSVFormat.DEFAULT.builder()
+      .setHeader(Engine.PATIENT_ID_FIELD, HashingStep.PIDHASH_FIELD)
+      .get();
+    return new CSVPrinter(writer, format);
+  }
+
+  /**
+   * Creates a CSVPrinter object to be used for creating our invalid data file
+   * @param writer
+   * @return
+   * @throws IOException
+   */
+  private CSVPrinter createInvalidDataPrinter(BufferedWriter writer) throws IOException {
+    CSVFormat format = CSVFormat.DEFAULT.builder()
+      .setHeader(
+        Engine.INVALID_DATA_ROW_NUMBER_FIELD,
+        Engine.PATIENT_ID_FIELD,
+        Engine.FIRST_NAME_FIELD,
+        Engine.LAST_NAME_FIELD,
+        Engine.DATE_OF_BIRTH_FIELD,
+        Engine.SOCIAL_SECURITY_NUMBER,
+        Engine.INVALID_DATA_ERROR_DESCRIPTION_FIELD
+      )
+      .get();
+    return new CSVPrinter(writer, format);
+  }
+
+  /**
+   * Create our secured (pseudo-encrypted) hash given the current hash string and the position
+   * of the hash in the output file.
+   * @param hash
+   * @param rowId
+   * @param columnId
+   * @return
+   */
+  private String getSecureHashString(String hash, String rowId, String columnId) {
+    if (hash == null || hash.isEmpty()) {
+      return "";
+    }
+
+    return this.secureHashCall.apply(hash, this.sessionKey, rowId, columnId).toUpperCase(Locale.ROOT);
+  }
+
+  private byte[] getSecureHash(String hash, String rowId, String columnId) {
+    if (hash == null || hash.isEmpty()) {
+      return new byte[64];
+    }
+
+    return this.secureHashCall.apply(hash, this.sessionKey, rowId, columnId).toUpperCase(Locale.ROOT).getBytes();
+  }
+}
