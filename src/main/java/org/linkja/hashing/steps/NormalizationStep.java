@@ -52,20 +52,10 @@ public class NormalizationStep implements IStep {
       // TODO - Determine if we need to make our processing more dynamic.
       // For now we will assume just the first and last name canonical fields get processed
       if (fieldName.equals(Engine.FIRST_NAME_FIELD)) {
-        // Note that these functions are nested in a particular order to meet some input and output assumptions.
-        // We need extra separators removed before we can remove prefixes and suffixes.  Once that is done, we
-        // can safely remove remaining unwanted characters (e.g. because '.' is invalid, but is needed for prefix
-        // detection).
-        row.put(fieldName, removeUnwantedCharacters(
-                removeSuffixes(removePrefixes(removeExtraSeparators(fieldValue))), false));
+        row.put(fieldName, normalizeName(rawValue, false));
       }
       else if (fieldName.equals(Engine.LAST_NAME_FIELD)) {
-        // Note that these functions are nested in a particular order to meet some input and output assumptions.
-        // We need extra separators removed before we can remove prefixes and suffixes.  Once that is done, we
-        // can safely remove remaining unwanted characters (e.g. because '.' is invalid, but is needed for prefix
-        // detection).
-        row.put(fieldName, removeUnwantedCharacters(
-                removeSuffixes(removePrefixes(removeExtraSeparators(fieldValue))), true));
+        row.put(fieldName, normalizeName(rawValue, true));
       }
       else if (fieldName.equals(Engine.SOCIAL_SECURITY_NUMBER)) {
         row.put(fieldName, normalizeString(normalizeSSN(fieldValue)));
@@ -77,6 +67,21 @@ public class NormalizationStep implements IStep {
       // TODO - Should we assume that every string passed in should be upper-cased and trimmed?
     }
     return row;
+  }
+
+  /**
+   * The normalized value of a first or last name. NameContentStep uses the same rule.
+   * @param rawName The name as the site wrote it
+   * @param allowSpaces true to keep the spaces inside the name
+   * @return The normalized name, or null if the input is null
+   */
+  String normalizeName(String rawName, boolean allowSpaces) {
+    // Note that these functions are nested in a particular order to meet some input and output assumptions.
+    // We need extra separators removed before we can remove prefixes and suffixes.  Once that is done, we
+    // can safely remove remaining unwanted characters (e.g. because '.' is invalid, but is needed for prefix
+    // detection).
+    return removeUnwantedCharacters(
+      removeSuffixes(removePrefixes(removeExtraSeparators(normalizeString(rawName)))), allowSpaces);
   }
 
   @Override

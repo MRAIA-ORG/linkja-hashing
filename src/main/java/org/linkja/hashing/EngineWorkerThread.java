@@ -40,6 +40,7 @@ public class EngineWorkerThread implements Callable<List<DataRow>> {
     steps.add(new ValidationFilterStep(this.dateOfBirthFormatter));
     // The user can configure the system to skip normalization, if they prefer to handle that externally
     if (runNormalizationStep) {
+      steps.add(new NameContentStep(this.prefixes, this.suffixes));
       steps.add(new NormalizationStep(this.prefixes, this.suffixes, this.dateOfBirthFormatter));
     }
     // If the user doesn't want exception flags, or has already created them, we are going to skip this step in
