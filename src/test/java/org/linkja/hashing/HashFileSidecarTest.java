@@ -2,6 +2,9 @@ package org.linkja.hashing;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -70,6 +74,44 @@ class HashFileSidecarTest {
     assertEquals("1.2.3-\u00fc\\1", readBack.getProperty("tool_version"));
   }
 
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = { "", " " })
+  void format_NoVersion_GivesUnpackaged(String version, @TempDir Path dir) throws Exception {
+    Path hashFile = Files.writeString(dir.resolve(HASH_FILE), "abc");
+    byte[] text = new HashFileSidecar(version, new EngineParameters(), LISTS).format(hashFile);
+    assertEquals("unpackaged", parse(text).getProperty("tool_version"));
+  }
+
+  /** Java reads line.separator one time, when it starts. So only a new process can show the CRLF of Windows. */
+  @Test
+  void format_CrlfLineSeparator_GivesSameBytes(@TempDir Path dir) throws Exception {
+    Path hashFile = Files.writeString(dir.resolve(HASH_FILE), "abc");
+    Path result = dir.resolve("crlf.meta");
+
+    Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+      "-Dline.separator=\r\n", "-cp", System.getProperty("java.class.path"), CrlfMain.class.getName(),
+      hashFile.toString(), result.toString())
+      .redirectErrorStream(true).start();
+    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertTrue(process.waitFor(60, TimeUnit.SECONDS), output);
+
+    assertEquals(0, process.exitValue(), output);
+    String text = Files.readString(result);
+    assertFalse(text.contains("\r"), text);
+    assertEquals(new String(defaultSidecar().format(hashFile), StandardCharsets.UTF_8), text);
+  }
+
+  /** Writes the text for the hash file args[0] to the file args[1]. It fails when the line separator is not CRLF. */
+  static class CrlfMain {
+    public static void main(String[] args) throws Exception {
+      if (!System.lineSeparator().equals("\r\n")) {
+        throw new IllegalStateException("The line separator is not CRLF");
+      }
+      Files.write(Path.of(args[1]), defaultSidecar().format(Path.of(args[0])));
+    }
+  }
+
   @Test
   void settingsDigest_ChangesOnlyForSettingsThatChangeHashes(@TempDir Path dir) throws Exception {
     Path hashFile = Files.writeString(dir.resolve(HASH_FILE), "abc");
@@ -108,7 +150,7 @@ class HashFileSidecarTest {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
     HashParameters hashParameters = EngineRunTest.createHashParameters();
     EngineParameters parameters = EngineRunTest.runParameters(dir, outputDir);
-    engine(parameters, hashParameters, false).run();
+    engine(parameters, hashParameters, null).run();
 
     Path hashFile = outputDir.resolve(HASH_FILE);
     byte[] bytes = Files.readAllBytes(hashFile);
@@ -133,15 +175,17 @@ class HashFileSidecarTest {
     }
   }
 
-  /** The write of the .meta file is the last step of finish. A run that fails there leaves no file. */
-  @Test
-  void run_SidecarWriteFails_RemovesAllFiles(@TempDir Path dir) throws Exception {
+  /** The write and the close of the .meta file are the last steps of finish. A run that fails there leaves no file. */
+  @ParameterizedTest
+  @ValueSource(strings = { "write", "close" })
+  void run_SidecarWriteFails_RemovesAllFiles(String failingCall, @TempDir Path dir) throws Exception {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
-    Engine engine = engine(EngineRunTest.runParameters(dir, outputDir), EngineRunTest.createHashParameters(), true);
+    EngineParameters parameters = EngineRunTest.runParameters(dir, outputDir);
+    Engine engine = engine(parameters, EngineRunTest.createHashParameters(), failingCall);
 
     IOException exc = assertThrows(IOException.class, engine::run);
 
-    assertEquals("sidecar write failed", exc.getMessage());
+    assertEquals("sidecar " + failingCall + " failed", exc.getMessage());
     assertEquals(Set.of(), EngineRunTest.listFiles(outputDir));
   }
 
@@ -150,8 +194,8 @@ class HashFileSidecarTest {
     assertThrows(NullPointerException.class, () -> new FileOutputSink(dir, null, null));
   }
 
-  /** An engine with no secure hash step. With sidecarWriteFails, each write to the .meta file throws. */
-  private static Engine engine(EngineParameters parameters, HashParameters hashParameters, boolean sidecarWriteFails) {
+  /** An engine with no secure hash step. Each "write" or "close" of the .meta file throws, or none when it is null. */
+  private static Engine engine(EngineParameters parameters, HashParameters hashParameters, String failingCall) {
     return new Engine(parameters, hashParameters, null, CLOCK) {
       @Override
       String createSecureHash(String hash, byte[] sessionKey, String rowId, String columnId) {
@@ -166,13 +210,24 @@ class HashFileSidecarTest {
       @Override
       OutputStream openOutput(Path path) throws IOException {
         OutputStream file = super.openOutput(path);
-        if (!sidecarWriteFails || !path.toString().endsWith(".meta")) {
+        if (failingCall == null || !path.toString().endsWith(".meta")) {
           return file;
         }
         return new FilterOutputStream(file) {
           @Override
           public void write(byte[] bytes, int offset, int length) throws IOException {
-            throw new IOException("sidecar write failed");
+            if (failingCall.equals("write")) {
+              throw new IOException("sidecar write failed");
+            }
+            super.write(bytes, offset, length);
+          }
+
+          @Override
+          public void close() throws IOException {
+            super.close();
+            if (failingCall.equals("close")) {
+              throw new IOException("sidecar close failed");
+            }
           }
         };
       }
