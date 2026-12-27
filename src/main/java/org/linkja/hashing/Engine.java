@@ -143,7 +143,7 @@ public class Engine {
       .setHeader()
       .setDelimiter(this.parameters.getDelimiter())
       .get();
-    CSVParser parser = CSVParser.parse(input, format);
+    CSVParser parser = CSVParser.parse(withoutByteOrderMark(input), format);
     DataHeaderMap headerMap = new DataHeaderMap();
     headerMap.createFromCSVHeader(parser.getHeaderNames())
       .mergeCanonicalHeaders(lists.canonicalHeaderNames(), this.parameters.getColumnMap());
@@ -244,6 +244,19 @@ public class Engine {
         sink.abort(failure);
       }
     }
+  }
+
+  /**
+   * Drops one byte order mark at the start of the input, e.g. from an Excel "CSV UTF-8" file. Do this before the CSV
+   * parser: the mark would become part of the first column name, and of its quotes.
+   */
+  private static Reader withoutByteOrderMark(Reader input) throws IOException {
+    PushbackReader reader = new PushbackReader(input);
+    int first = reader.read();
+    if (first != -1 && first != '\uFEFF') {
+      reader.unread(first);
+    }
+    return reader;
   }
 
   /** A worker task for one batch of rows. The task takes its own copy of the batch. */
