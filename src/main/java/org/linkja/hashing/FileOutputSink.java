@@ -20,7 +20,6 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -113,15 +112,17 @@ public class FileOutputSink implements HashingOutputSink {
     // Forget the earlier run first, so that a failure of this run never removes the files of that run.
     reset();
     createdPaths.clear();
+    OutputFileName.checkId("site ID", siteId);
+    OutputFileName.checkId("project ID", projectId);
 
     // Open up our output streams for hash results, crosswalks and invalid results.  We may have an optional 4th file
     // for a file mixing hashes and PHI.
     String fileTimestamp = runTime.format(FILE_TIMESTAMP_FORMATTER);
-    this.hashPath = Paths.get(this.outputDirectory.toString(),
+    this.hashPath = OutputFileName.resolve(this.outputDirectory,
             String.format("hashes_%s_%s_%s.enc", siteId, projectId, fileTimestamp));
-    Path crosswalkPath = Paths.get(this.outputDirectory.toString(),
+    Path crosswalkPath = OutputFileName.resolve(this.outputDirectory,
             String.format("DONOTSEND_crosswalk_%s_%s_%s.csv", siteId, projectId, fileTimestamp));
-    Path invalidDataPath = Paths.get(this.outputDirectory.toString(),
+    Path invalidDataPath = OutputFileName.resolve(this.outputDirectory,
             String.format("DONOTSEND_invaliddata_%s_%s_%s.csv", siteId, projectId, fileTimestamp));
 
     try {
