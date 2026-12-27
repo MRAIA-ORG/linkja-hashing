@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * javadoc.
  */
 class EngineRunTest {
-  // The 11 hash columns in the order Engine.writeDataRowResult writes them, and whether each one is blanked when the
+  // The 11 hash columns in the order RowResultWriter.writeResult writes them, and whether each one is blanked when the
   // row has no SSN.
   private static final String[] HASH_FIELDS = {
     HashingStep.PIDHASH_FIELD, HashingStep.FNAMELNAMEDOBSSN_FIELD, HashingStep.LNAMEFNAMEDOBSSN_FIELD,
@@ -398,15 +398,8 @@ class EngineRunTest {
   }
 
   private static void assertStopsBeforeAnyOutput(Path dir, String extract, String expectedMessage) throws Exception {
-    Path patientFile = dir.resolve("patients.csv");
-    Files.writeString(patientFile, extract);
     Path outputDir = Files.createDirectory(dir.resolve("out"));
-
-    EngineParameters parameters = new EngineParameters();
-    parameters.setPatientFile(patientFile.toFile());
-    parameters.setOutputDirectory(outputDir);
-    parameters.setEncryptionKeyFile(writePublicKey(dir).toFile());
-    Engine engine = new Engine(parameters, createHashParameters());
+    Engine engine = new Engine(runParameters(dir, outputDir, extract), createHashParameters());
 
     LinkjaException exc = assertThrows(LinkjaException.class, engine::run);
     assertEquals(expectedMessage, exc.getMessage());

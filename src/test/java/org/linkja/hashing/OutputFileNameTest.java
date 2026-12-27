@@ -1,5 +1,6 @@
 package org.linkja.hashing;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -46,6 +47,12 @@ class OutputFileNameTest {
       () -> assertEquals(before, allPaths(dir)));
   }
 
+  @Test
+  void checkId_Null_IsRefused() {
+    LinkjaException refusal = assertThrows(LinkjaException.class, () -> OutputFileName.checkId("site ID", null));
+    assertEquals(String.format(REFUSAL, "site ID"), refusal.getMessage());
+  }
+
   /** The opener keeps the bytes in memory, so the test writes no file into the current folder. */
   @ParameterizedTest
   @ValueSource(strings = { ".", "./", "", "out", "out/../out", ".." })
@@ -69,7 +76,8 @@ class OutputFileNameTest {
   @ParameterizedTest
   @ValueSource(strings = { ".", "", "out", "/" })
   void resolve_NameThatIsNotDirectlyInFolder_IsRefused(String folder) {
-    for (String name : List.of("../../out2/escape.enc", "sub/escape.enc", "..", ".", "")) {
+    for (String name : List.of("../../out2/escape.enc", "sub/escape.enc", "sub/../escape.enc", "a\0b.enc", "..", ".",
+        "")) {
       LinkjaException refusal =
         assertThrows(LinkjaException.class, () -> OutputFileName.resolve(Path.of(folder), name), name);
       assertEquals("The name of an output file leads out of the output folder. "

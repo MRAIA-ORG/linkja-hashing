@@ -39,10 +39,10 @@ public final class HashFileSidecar {
 
   /**
    * Keeps the settings as they are now. A later change of parameters does not change this object.
-   * @param toolVersion The version in the JAR manifest, or null when there is none
+   * @param toolVersion The version in the JAR manifest, or null or a blank text when there is none
    */
   public HashFileSidecar(String toolVersion, EngineParameters parameters, ReferenceLists lists) {
-    this.toolVersion = toolVersion == null ? UNPACKAGED : toolVersion;
+    this.toolVersion = toolVersion == null || toolVersion.isBlank() ? UNPACKAGED : toolVersion;
     this.settings.put("record_exclusion_mode", parameters.getRecordExclusionMode().name());
     this.settings.put("run_normalization_step", Boolean.toString(parameters.isRunNormalizationStep()));
     // The order of these two lists stays, because the first match wins.
