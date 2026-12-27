@@ -88,6 +88,8 @@ The program is expecting a minimum of four parameters:
  -date,--privateDate <arg>         The private date (as MM/DD/YYYY)
 ```
 
+The private salt and the project salt in the salt file must each have 32 or more characters. If one is shorter, the run stops before it makes an output file.
+
 There are additional optional parameters that you may also specify:
 
 ```
