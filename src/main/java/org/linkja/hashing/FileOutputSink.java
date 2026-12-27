@@ -56,6 +56,9 @@ public class FileOutputSink implements HashingOutputSink {
   private static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER =
     DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT);
 
+  // A spreadsheet program can read a cell that starts with one of these characters as a formula.
+  private static final String FORMULA_START = "=+-@\t\r";
+
   private final Path outputDirectory;
   private final File rsaPublicKey;
   private final OutputOpener opener;
@@ -156,8 +159,15 @@ public class FileOutputSink implements HashingOutputSink {
   @Override
   public void writeInvalidRow(long rowNumber, String patientId, String firstName, String lastName, String dateOfBirth,
                               String ssn, String errorDescription) throws IOException {
-    this.invalidDataPrinter.printRecord(rowNumber, patientId, firstName, lastName, dateOfBirth, ssn,
-      errorDescription.replaceAll("\r\n", "|"));
+    String errors = errorDescription == null ? null : errorDescription.replaceAll("\r\n", "|");
+    this.invalidDataPrinter.printRecord(rowNumber, asText(patientId), asText(firstName), asText(lastName),
+      asText(dateOfBirth), asText(ssn), asText(errors));
+  }
+
+  /** Puts a single quote before a value that starts a formula, so that a spreadsheet program shows it as text. */
+  private static String asText(String value) {
+    boolean formula = value != null && !value.isEmpty() && FORMULA_START.indexOf(value.charAt(0)) >= 0;
+    return formula ? "'" + value : value;
   }
 
   @Override
