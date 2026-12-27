@@ -11,7 +11,6 @@ import java.nio.file.Paths;
 import java.security.InvalidParameterException;
 import java.text.ParseException;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -155,7 +154,9 @@ class EngineParametersTest {
   @Test
   void setPrivateDate_Invalid() {
     EngineParameters parameters = new EngineParameters();
-    assertThrows(DateTimeParseException.class, () -> parameters.setPrivateDate("May 5, 2019"));
+    ParseException error = assertThrows(ParseException.class, () -> parameters.setPrivateDate("May 5, 2019"));
+    assertEquals("The private date is not valid. Use the format MM/DD/YYYY, e.g. 01/31/2018.", error.getMessage());
+    assertNull(error.getCause());
   }
 
   @Test

@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.*;
 
@@ -155,8 +156,13 @@ public class EngineParameters {
       return;
     }
 
-    LocalDate parsedDate = LocalDate.parse(privateDate, PrivateDateFormatter);
-    setPrivateDate(parsedDate);
+    try {
+      setPrivateDate(LocalDate.parse(privateDate, PrivateDateFormatter));
+    }
+    catch (DateTimeParseException exc) {
+      // The message of exc holds the private date, so it is not used here, and exc is not given as the cause.
+      throw new ParseException("The private date is not valid. Use the format MM/DD/YYYY, e.g. 01/31/2018.", 0);
+    }
   }
 
   public Path getOutputDirectory() {

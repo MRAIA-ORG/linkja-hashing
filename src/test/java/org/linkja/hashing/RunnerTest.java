@@ -2,6 +2,8 @@ package org.linkja.hashing;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -94,6 +96,47 @@ class RunnerTest {
     assertNotEquals(0, exitCode);
     assertEquals(List.of("  Also failed: close failed", "  Also failed: close failed", "  Also failed: close failed"),
       out.toString(StandardCharsets.UTF_8).lines().filter(line -> line.startsWith("  Also failed: ")).collect(Collectors.toList()));
+  }
+
+  /** Ticket #269. A repeated patient ID stops the run. The error gives the row and not the ID. No output file stays. */
+  @Test
+  void runEngine_DuplicatePatientId_PrintsRowAndNotId(@TempDir Path dir) throws Exception {
+    Path outputDir = Files.createDirectory(dir.resolve("out"));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    EngineParameters parameters = EngineRunTest.runParameters(dir, outputDir,
+      "patient_id,first_name,last_name,date_of_birth\nP001,Alice,Example,1980-01-15\nP001,Robert,Sample,1975-12-02\n");
+
+    int exitCode = Runner.runEngine(new Engine(parameters, EngineRunTest.createHashParameters()),
+      new PrintStream(out, true, StandardCharsets.UTF_8));
+
+    assertEquals(1, exitCode);
+    assertEquals(List.of("ERROR - The run failed: Patient IDs must be unique within the data file.  "
+      + "A duplicate Patient ID was found on row 2."), errorLines(out));
+    assertFalse(out.toString(StandardCharsets.UTF_8).contains("P001"), out.toString(StandardCharsets.UTF_8));
+    assertEquals(Set.of(), EngineRunTest.listFiles(outputDir));
+  }
+
+  /** Ticket #269. An unknown option can hold the private date, so its text is not printed. Other errors keep theirs. */
+  @ParameterizedTest
+  @CsvSource({
+    "--privateDate01/02/2018, It has an unknown option. Put a space between an option and its value.",
+    "-date01/02/2018, It has an unknown option. Put a space between an option and its value.",
+    "--privatDate=01/02/2018, It has an unknown option. Put a space between an option and its value.",
+    "--privateDate, Missing argument for option: date"
+  })
+  void parseCommandLine_NotValid_PrintsNoValue(String argument, String problem) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    PrintStream console = System.out;
+    System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
+    try {
+      assertNull(Runner.parseCommandLine(Runner.setUpCommandLine(), new String[] { argument }));
+    }
+    finally {
+      System.setOut(console);
+    }
+
+    assertEquals(List.of("ERROR - The command line is not valid: " + problem), errorLines(out));
+    assertFalse(out.toString(StandardCharsets.UTF_8).contains("01/02/2018"), out.toString(StandardCharsets.UTF_8));
   }
 
   /**

@@ -183,8 +183,8 @@ public class Engine {
         if (!patientId.equals("")) {
           if (uniquePatientIds.contains(patientId)) {
             threadPool.shutdownNow();
-            throw new LinkjaException(String.format("Patient IDs must be unique within the data file.  A duplicate copy of Patient ID %s was found on row %d.",
-              patientId.trim(), csvRecord.getRecordNumber()));
+            throw new LinkjaException(String.format("Patient IDs must be unique within the data file.  "
+              + "A duplicate Patient ID was found on row %d.", csvRecord.getRecordNumber()));
           }
           uniquePatientIds.add(patientId);
         }

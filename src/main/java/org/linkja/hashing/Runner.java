@@ -388,18 +388,17 @@ public class Runner {
    * @return Reconciled CommandLine container, or null if unable to process
    */
   public static CommandLine parseCommandLine(Options options, String[] args) {
-    CommandLineParser parser = new DefaultParser();
-    CommandLine cmd = null;
     try {
-      cmd = parser.parse(options, args);
+      return new DefaultParser().parse(options, args);
     } catch (ParseException e) {
       displayUsage();
       System.out.println();
-      System.out.println("ERROR - The command line is not valid: " + e.getMessage());
+      // An unknown option can hold a value, e.g. --privateDate01/02/2018, so its text is not printed.
+      String problem = (e instanceof UnrecognizedOptionException)
+        ? "It has an unknown option. Put a space between an option and its value." : e.getMessage();
+      System.out.println("ERROR - The command line is not valid: " + problem);
       return null;
     }
-
-    return cmd;
   }
 
   /**
