@@ -51,7 +51,8 @@ public class NormalizationStep implements IStep {
 
     for (Map.Entry<String, Object> entry : row.entrySet()) {
       String fieldName = entry.getKey();
-      String fieldValue = normalizeString((String)entry.getValue());
+      String rawValue = (String)entry.getValue();
+      String fieldValue = normalizeString(rawValue);
       // TODO - Determine if we need to make our processing more dynamic.
       // For now we will assume just the first and last name canonical fields get processed
       if (fieldName.equals(Engine.FIRST_NAME_FIELD)) {
@@ -74,7 +75,8 @@ public class NormalizationStep implements IStep {
         row.put(fieldName, normalizeString(normalizeSSN(fieldValue)));
       }
       else if (fieldName.equals(Engine.DATE_OF_BIRTH_FIELD)) {
-        row.put(fieldName, normalizeString(normalizeDate(fieldValue)));
+        // Month names are case-sensitive, so the date is parsed in its own case, as in ValidationFilterStep.
+        row.put(fieldName, normalizeString(normalizeDate(rawValue == null ? null : rawValue.trim())));
       }
       // TODO - Should we assume that every string passed in should be upper-cased and trimmed?
     }
@@ -220,7 +222,7 @@ public class NormalizationStep implements IStep {
    * @return
    */
   public String normalizeDate(String date) {
-    return LocalDate.parse(date, dateOfBirthFormatter).format(NORMALIZED_DATE_OF_BIRTH_FORMAT);
+    return LocalDate.parse(date.trim(), dateOfBirthFormatter).format(NORMALIZED_DATE_OF_BIRTH_FORMAT);
   }
 
   @Override

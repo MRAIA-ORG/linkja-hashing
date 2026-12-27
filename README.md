@@ -154,6 +154,8 @@ site.private_date=01/01/2018
 input.file=data/extract.csv
 input.delimiter=,
 input.date_format=uuuu/MM/dd
+# Only for month names, e.g. 01-Jan-1980
+# input.date_locale=en-US
 
 # Column map: linkja field = column name in the input extract
 column.patient_id=PAT_ID
@@ -176,6 +178,7 @@ Rules:
 * `output.directory` and `--outDirectory` are the same setting. Without either, the output goes to the current directory. The output folder must exist before the run because the program does not create it. Create `out` (e.g. `mkdir -p out`) before you run with `output.directory=out/`.
 * A relative path is read from the folder where you run `java`. Write paths with `/`. In a Properties file, `\` starts an escape, so `C:\keys\salt.txt` does not read as you expect. `C:/keys/salt.txt` works.
 * `input.date_format` is the format of the birth date, as a Java date pattern. Use `uuuu` for the year (e.g. `uuuu/MM/dd`), because the date parser is strict. A time of day after the date is allowed, e.g. `dd/MM/uuuu HH:mm`, and so is a zone offset or zone name, e.g. `uuuu-MM-dd HH:mm XXX`, `uuuu-MM-dd VV` or `uuuu-MM-dd z`. The birth date is the date as written, and the zone is not applied to it. When it is set, only that format is accepted. Without it, the default birth date formats apply. A pattern that cannot read a full date back unchanged stops the run, e.g. `yyyy/MM/dd` or the two-digit year `dd/MM/uu`.
+* `input.date_locale` is optional. It is the language of the month names in `input.date_format`, as a BCP 47 language tag, e.g. `en-US`, `fr-FR` or `es-ES`. For example, `input.date_format=dd-MMM-uuuu` with `input.date_locale=en-US` reads `01-Jan-1980` on any computer. Without it, month names read in the language of the computer. A value that is not a language tag (e.g. `en_US`), or `input.date_locale` without `input.date_format`, stops the run before it makes an output file.
 * Without `input.date_format`, a birth date reads in any of these formats. Each one can have a time after it, e.g. `2001/2/3 13:02` or `2001/2/3 13:02:03`.
   * `uuuu/M/d`, e.g. `2001/2/3`
   * `uuuu-M-d`, e.g. `2001-2-3`
