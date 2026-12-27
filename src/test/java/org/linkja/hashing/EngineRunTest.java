@@ -128,11 +128,12 @@ class EngineRunTest {
   /**
    * Ticket #96. A run never opens a file that is already there, so a file from an earlier run with the name this run
    * picks is not changed. The run stops with a message that names the file, and removes the files it made before the
-   * clash. Each case makes one of the three names, so the clash is on the first, second or third open. The name has the
+   * clash. Each case makes one of the four names, so each of the four opens has a clash one time. The name has the
    * time to the second, so the test makes such files for SAME_NAME_WINDOW_SECONDS.
    */
   @ParameterizedTest
-  @ValueSource(strings = { "hashes_%s.enc", "DONOTSEND_crosswalk_%s.csv", "DONOTSEND_invaliddata_%s.csv" })
+  @ValueSource(strings = { "hashes_%s.enc", "DONOTSEND_crosswalk_%s.csv", "DONOTSEND_invaliddata_%s.csv",
+    "hashes_%s.enc.meta" })
   void run_EarlierFileWithSameName_StopsAndKeepsIt(String namePattern, @TempDir Path dir) throws Exception {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
     LocalDateTime now = LocalDateTime.now();
@@ -143,7 +144,7 @@ class EngineRunTest {
     Set<Path> before = listFiles(outputDir);
 
     LinkjaException exc = assertThrows(LinkjaException.class, failingEngine(dir, outputDir, false)::run);
-    assertTrue(exc.getMessage().matches("The output file .*" + outputDir.getFileName() + ".*_\\d{14}\\.\\w+ is already there\\. "
+    assertTrue(exc.getMessage().matches("The output file .*" + outputDir.getFileName() + ".*_\\d{14}\\.[\\w.]+ is already there\\. "
       + "Move it out of the output folder, and run again\\."), exc.getMessage());
     assertEquals(before, listFiles(outputDir));
     for (Path file : before) {
@@ -217,8 +218,8 @@ class EngineRunTest {
 
     LinkjaException exc = assertThrows(LinkjaException.class, closeFailingEngine(dir, outputDir)::run);
     assertEquals("The run stopped while writing the results: secure hash failed", exc.getMessage());
-    // One close failure for each of the 3 output files: a failed close does not stop the close of the next file.
-    assertEquals(3, exc.getSuppressed().length);
+    // One close failure for each of the 4 output files: a failed close does not stop the close of the next file.
+    assertEquals(4, exc.getSuppressed().length);
     for (Throwable suppressed : exc.getSuppressed()) {
       assertEquals("close failed", suppressed.getMessage());
     }
@@ -322,7 +323,7 @@ class EngineRunTest {
     };
 
     assertThrows(LinkjaException.class, engine::run);
-    assertEquals(3, opened.size());
+    assertEquals(4, opened.size());
     for (Path path : opened) {
       assertEquals(Boolean.TRUE, thereWhenClosed.get(path), path.toString());
     }
@@ -343,7 +344,7 @@ class EngineRunTest {
   }
 
   /**
-   * Ticket #96. A run that succeeds still writes the three files, and the hash file still holds the hash values of
+   * Ticket #96. A run that succeeds writes the four files, and the hash file still holds the hash values of
    * ONE_COLUMN_PER_FIELD. The secure hash step returns its input (CI has only the public build of the C library), so
    * the decrypted values are the plain hash values in EXPECTED_HASHES_RESOURCE, without the patient ID column.
    */
@@ -362,13 +363,11 @@ class EngineRunTest {
       }
     }.run();
 
-    List<String> names = new ArrayList<>();
-    for (Path file : listFiles(outputDir)) {
-      names.add(file.getFileName().toString().replaceAll("_\\d{14}\\.", "_TIMESTAMP."));
-    }
-    names.sort(null);
-    assertEquals(List.of("DONOTSEND_crosswalk_site1_project1_TIMESTAMP.csv",
-      "DONOTSEND_invaliddata_site1_project1_TIMESTAMP.csv", "hashes_site1_project1_TIMESTAMP.enc"), names);
+    assertEquals(Set.of("DONOTSEND_crosswalk_site1_project1_TIMESTAMP.csv",
+      "DONOTSEND_invaliddata_site1_project1_TIMESTAMP.csv", "hashes_site1_project1_TIMESTAMP.enc",
+      "hashes_site1_project1_TIMESTAMP.enc.meta"), listFiles(outputDir).stream()
+      .map(file -> file.getFileName().toString().replaceAll("_\\d{14}\\.", "_TIMESTAMP."))
+      .collect(Collectors.toSet()));
 
     Set<String> expected = new HashSet<>();
     for (String line : expectedHashLines()) {

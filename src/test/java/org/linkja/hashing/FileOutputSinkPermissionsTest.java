@@ -28,21 +28,22 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class FileOutputSinkPermissionsTest {
   private static final String OWNER_ONLY = "rw-------";
   private static final LocalDateTime RUN_TIME = LocalDateTime.of(2026, 1, 2, 3, 4, 5);
-  private static final Map<String, String> THREE_OWNER_ONLY_FILES = Map.of(
+  private static final Map<String, String> FOUR_OWNER_ONLY_FILES = Map.of(
     "hashes_site1_project1_20260102030405.enc", OWNER_ONLY,
+    "hashes_site1_project1_20260102030405.enc.meta", OWNER_ONLY,
     "DONOTSEND_crosswalk_site1_project1_20260102030405.csv", OWNER_ONLY,
     "DONOTSEND_invaliddata_site1_project1_20260102030405.csv", OWNER_ONLY);
 
   @Test
-  void open_PosixFileSystem_MakesThreeOwnerOnlyFiles(@TempDir Path dir) throws Exception {
+  void open_PosixFileSystem_MakesFourOwnerOnlyFiles(@TempDir Path dir) throws Exception {
     assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
     Path outputDir = Files.createDirectory(dir.resolve("out"));
     FileOutputSink sink = openSink(dir, outputDir);
     try {
-      assertEquals(THREE_OWNER_ONLY_FILES, permissions(outputDir));
+      assertEquals(FOUR_OWNER_ONLY_FILES, permissions(outputDir));
       // finish opens the hash file a second time, to write the row count.
       sink.finish(0);
-      assertEquals(THREE_OWNER_ONLY_FILES, permissions(outputDir));
+      assertEquals(FOUR_OWNER_ONLY_FILES, permissions(outputDir));
     } finally {
       sink.abort(null);
     }
@@ -92,8 +93,8 @@ class FileOutputSinkPermissionsTest {
   }
 
   private static FileOutputSink openSink(Path dir, Path outputDir) throws Exception {
-    FileOutputSink sink =
-      new FileOutputSink(outputDir, EngineRunTest.runParameters(dir, outputDir).getEncryptionKeyFile());
+    FileOutputSink sink = new FileOutputSink(outputDir,
+      EngineRunTest.runParameters(dir, outputDir).getEncryptionKeyFile(), HashFileSidecarTest.defaultSidecar());
     sink.open("site1", "project1", RUN_TIME);
     return sink;
   }

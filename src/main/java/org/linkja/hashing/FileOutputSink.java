@@ -28,11 +28,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * Writes one run to 3 files in the output folder: the hash file (format v1), the crosswalk and the invalid data file.
- * The file names hold the site ID, the project ID and the run time. One object serves one run at a time.
+ * Writes one run to 4 files in the output folder: the hash file (format v1), its .meta file, the crosswalk and the
+ * invalid data file. The file names hold the site ID, the project ID and the run time. One object serves one run at a
+ * time.
  */
 public class FileOutputSink implements HashingOutputSink {
   /** Opens one new output file. */
@@ -60,6 +62,7 @@ public class FileOutputSink implements HashingOutputSink {
 
   private final Path outputDirectory;
   private final File rsaPublicKey;
+  private final HashFileSidecar sidecar;
   private final OutputOpener opener;
   private final SecureHashCall secureHashCall;
   private final SecureHashCall revertHashCall;
@@ -72,25 +75,28 @@ public class FileOutputSink implements HashingOutputSink {
   private BufferedOutputStream hashStream;
   private BufferedWriter crosswalkWriter;
   private BufferedWriter invalidDataWriter;
+  private OutputStream sidecarStream;
   private CSVPrinter crosswalkPrinter;
   private CSVPrinter invalidDataPrinter;
   private byte[] sessionKey;
   private EncryptedHashFileMetadata metadata;
 
   /**
-   * @param outputDirectory The folder that gets the 3 files
+   * @param outputDirectory The folder that gets the 4 files
    * @param rsaPublicKey The public key of the aggregator, which encrypts the session key of the hash file
+   * @param sidecar Makes the text of the .meta file. It is not null, so each hash file gets a .meta file.
    */
-  public FileOutputSink(Path outputDirectory, File rsaPublicKey) {
-    this(outputDirectory, rsaPublicKey, FileOutputSink::openNewFile, Library::createSecureHash,
+  public FileOutputSink(Path outputDirectory, File rsaPublicKey, HashFileSidecar sidecar) {
+    this(outputDirectory, rsaPublicKey, sidecar, FileOutputSink::openNewFile, Library::createSecureHash,
       Library::revertSecureHash);
   }
 
   /** As above, with the file and crypto calls of the caller, so that Engine can let a test replace them. */
-  FileOutputSink(Path outputDirectory, File rsaPublicKey, OutputOpener opener, SecureHashCall secureHashCall,
-                 SecureHashCall revertHashCall) {
+  FileOutputSink(Path outputDirectory, File rsaPublicKey, HashFileSidecar sidecar, OutputOpener opener,
+                 SecureHashCall secureHashCall, SecureHashCall revertHashCall) {
     this.outputDirectory = outputDirectory;
     this.rsaPublicKey = rsaPublicKey;
+    this.sidecar = Objects.requireNonNull(sidecar, "sidecar");
     this.opener = opener;
     this.secureHashCall = secureHashCall;
     this.revertHashCall = revertHashCall;
@@ -115,8 +121,8 @@ public class FileOutputSink implements HashingOutputSink {
     OutputFileName.checkId("site ID", siteId);
     OutputFileName.checkId("project ID", projectId);
 
-    // Open up our output streams for hash results, crosswalks and invalid results.  We may have an optional 4th file
-    // for a file mixing hashes and PHI.
+    // Open up our output streams for hash results, crosswalks, invalid results and the .meta file. The .meta file gets
+    // its text in finish. It opens here so that a file of that name stops the run before the hashing starts.
     String fileTimestamp = runTime.format(FILE_TIMESTAMP_FORMATTER);
     this.hashPath = OutputFileName.resolve(this.outputDirectory,
             String.format("hashes_%s_%s_%s.enc", siteId, projectId, fileTimestamp));
@@ -124,6 +130,8 @@ public class FileOutputSink implements HashingOutputSink {
             String.format("DONOTSEND_crosswalk_%s_%s_%s.csv", siteId, projectId, fileTimestamp));
     Path invalidDataPath = OutputFileName.resolve(this.outputDirectory,
             String.format("DONOTSEND_invaliddata_%s_%s_%s.csv", siteId, projectId, fileTimestamp));
+    Path sidecarPath = OutputFileName.resolve(this.outputDirectory,
+            this.hashPath.getFileName() + HashFileSidecar.FILE_SUFFIX);
 
     try {
       this.hashStream = new BufferedOutputStream(this.opener.open(this.hashPath));
@@ -132,6 +140,8 @@ public class FileOutputSink implements HashingOutputSink {
       createdPaths.add(crosswalkPath);
       this.invalidDataWriter = openWriter(invalidDataPath);
       createdPaths.add(invalidDataPath);
+      this.sidecarStream = this.opener.open(sidecarPath);
+      createdPaths.add(sidecarPath);
     } catch (FileAlreadyExistsException exc) {
       throw new LinkjaException(String.format("The output file %s is already there. Move it out of the output folder, and run again.", exc.getFile()));
     }
@@ -179,6 +189,11 @@ public class FileOutputSink implements HashingOutputSink {
     // this is where we need to update the metadata in our output file to include the total number of rows.
     this.metadata.setNumHashRows(totalHashedRows);
     this.metadata.writeUpdatedNumHashRows(this.hashPath.toFile());
+
+    // The hash file is final now, so its checksum goes into the .meta file.
+    this.sidecarStream.write(this.sidecar.format(this.hashPath));
+    this.sidecarStream.close();
+    this.sidecarStream = null;
   }
 
   /**
@@ -193,7 +208,8 @@ public class FileOutputSink implements HashingOutputSink {
     // interrupt while the files close, and set it again for the caller.
     boolean interrupted = Thread.interrupted();
     try {
-      for (Closeable file : new Closeable[] { this.hashStream, this.crosswalkWriter, this.invalidDataWriter }) {
+      for (Closeable file : new Closeable[] { this.hashStream, this.crosswalkWriter, this.invalidDataWriter,
+          this.sidecarStream }) {
         try {
           if (file != null) {
             file.close();
@@ -227,6 +243,7 @@ public class FileOutputSink implements HashingOutputSink {
     this.hashStream = null;
     this.crosswalkWriter = null;
     this.invalidDataWriter = null;
+    this.sidecarStream = null;
     this.crosswalkPrinter = null;
     this.invalidDataPrinter = null;
     this.sessionKey = null;

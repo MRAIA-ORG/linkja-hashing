@@ -242,6 +242,7 @@ class HashingRunTest {
     }.run();
 
     assertEquals(Set.of(outputDir.resolve("hashes_site1_project1_20260102030405.enc"),
+      outputDir.resolve("hashes_site1_project1_20260102030405.enc.meta"),
       outputDir.resolve("DONOTSEND_crosswalk_site1_project1_20260102030405.csv"),
       outputDir.resolve("DONOTSEND_invaliddata_site1_project1_20260102030405.csv")),
       EngineRunTest.listFiles(outputDir));
@@ -251,12 +252,13 @@ class HashingRunTest {
   void run_ReusedFileSinkFails_KeepsFilesOfEarlierRun(@TempDir Path dir) throws Exception {
     Path outputDir = Files.createDirectory(dir.resolve("out"));
     EngineParameters parameters = EngineRunTest.runParameters(dir, outputDir);
-    FileOutputSink sink = new FileOutputSink(outputDir, parameters.getEncryptionKeyFile(), FileOutputSink::openNewFile,
+    FileOutputSink sink = new FileOutputSink(outputDir, parameters.getEncryptionKeyFile(),
+      HashFileSidecarTest.defaultSidecar(), FileOutputSink::openNewFile,
       (hash, sessionKey, rowId, columnId) -> hash, (hash, sessionKey, rowId, columnId) -> hash);
     Engine engine = new Engine(parameters, EngineRunTest.createHashParameters(), null, CLOCK);
     engine.run(new StringReader(EXTRACT), sink);
     Map<Path, List<Byte>> firstRun = contents(outputDir);
-    assertEquals(3, firstRun.size());
+    assertEquals(4, firstRun.size());
 
     // A file name clash: the same clock gives the same names.
     assertThrows(LinkjaException.class, () -> engine.run(new StringReader(EXTRACT), sink));

@@ -9,7 +9,6 @@ import org.linkja.core.EncryptedHashFileMetadata;
 import org.linkja.core.LinkjaException;
 
 import java.io.BufferedInputStream;
-import java.io.File;
 import java.io.FileInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -590,14 +589,13 @@ class RunConfigTest {
    * comes out of the RSA envelope. The hash values need no reverting, because the test stubs createSecureHash.
    */
   static List<String> decryptHashFile(Path out, Path privateKey) throws Exception {
-    File hashFile;
+    List<Path> hashFiles;
     try (Stream<Path> files = Files.list(out)) {
-      List<Path> hashFiles = files.filter(p -> p.getFileName().toString().startsWith("hashes_")).collect(Collectors.toList());
-      assertEquals(1, hashFiles.size());
-      hashFile = hashFiles.get(0).toFile();
+      hashFiles = files.filter(p -> p.getFileName().toString().endsWith(".enc")).collect(Collectors.toList());
     }
+    assertEquals(1, hashFiles.size());
     List<String> rows = new ArrayList<>();
-    try (BufferedInputStream stream = new BufferedInputStream(new FileInputStream(hashFile))) {
+    try (BufferedInputStream stream = new BufferedInputStream(new FileInputStream(hashFiles.get(0).toFile()))) {
       EncryptedHashFileMetadata metadata = EncryptedHashFileMetadata.read(stream, privateKey.toFile());
       for (long row = 1; row <= metadata.getNumHashRows(); row++) {
         String[] values = new String[metadata.getNumHashColumns()];
