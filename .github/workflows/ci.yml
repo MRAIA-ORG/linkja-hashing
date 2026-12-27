@@ -42,41 +42,43 @@ jobs:
 
   # The golden hashing test of linkja-workspace, on this commit of linkja-hashing
   # and the develop tip of the other programs. A change to the hash values fails
-  # here, before it merges. The steps match the golden-hashing job in
-  # linkja-workspace .github/workflows/ci.yml, so the result means the same thing.
+  # here, before it merges. It runs only on pull requests into develop, so master
+  # is never tested against develop. The source of truth for these steps is
+  # MRAIA-ORG/linkja-workspace/.github/workflows/ci.yml. Edit that file first.
   golden-hashing:
+    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: linkja-hashing
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: MRAIA-ORG/linkja-workspace
           ref: master
           path: linkja-workspace
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: MRAIA-ORG/linkja-crypto
           ref: develop
           path: linkja-crypto
           persist-credentials: false
       # linkja-matching decrypts the hash file.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: MRAIA-ORG/linkja-matching
           ref: develop
           path: linkja-matching
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: MRAIA-ORG/linkja-test-data
           path: linkja-test-data
           persist-credentials: false
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '25'
