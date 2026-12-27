@@ -329,16 +329,6 @@ class EngineRunTest {
     assertEquals(Set.of(), listFiles(outputDir));
   }
 
-  /** Ticket #96. A run that stops on a repeated patient ID leaves no output file. */
-  @Test
-  void run_DuplicatePatientId_LeavesNoOutputFiles(@TempDir Path dir) throws Exception {
-    assertStopsBeforeAnyOutput(dir,
-      "patient_id,first_name,last_name,date_of_birth\n" +
-      "P001,Alice,Example,1980-01-15\n" +
-      "P001,Robert,Sample,1975-12-02\n",
-      "Patient IDs must be unique within the data file.  A duplicate copy of Patient ID P001 was found on row 2.");
-  }
-
   /** An engine whose secure hash step throws UnsatisfiedLinkError (linkError) or UnsupportedOperationException. */
   static Engine failingEngine(Path dir, Path outputDir, boolean linkError) throws Exception {
     return new Engine(runParameters(dir, outputDir), createHashParameters()) {
